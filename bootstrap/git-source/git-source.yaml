@@ -31,7 +31,7 @@ spec:
             - |
               set -e
               apk add --no-cache git-daemon >/dev/null
-              [ -d /data/chaos-lab.git ] || git init --bare --initial-branch=main /data/chaos-lab.git
+              for r in chaos-lab chaos-charts; do [ -d /data/$r.git ] || git init -q --bare --initial-branch=main /data/$r.git; done
               git config --global --add safe.directory '*'
               exec git daemon --base-path=/data --export-all --enable=receive-pack --reuseaddr --verbose --port=9418
           ports: [{containerPort: 9418, name: git}]

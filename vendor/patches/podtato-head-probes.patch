@@ -1,0 +1,135 @@
+diff -ruN a/podtato-head/templates/deployment-hat.yaml podtato-head/templates/deployment-hat.yaml
+--- a/podtato-head/templates/deployment-hat.yaml	2026-12-03 15:52:10.146112306 +0100
++++ b/podtato-head/templates/deployment-hat.yaml	2026-12-03 16:15:16.497487266 +0100
+@@ -56,14 +56,12 @@
+             - name: http
+               containerPort: 9000
+               protocol: TCP
+-          # livenessProbe:
+-          #   httpGet:
+-          #     path: /
+-          #     port: http
+-          # readinessProbe:
+-          #   httpGet:
+-          #     path: /
+-          #     port: http
++          {{- with .Values.probes }}
++          livenessProbe:
++            {{- toYaml .liveness | nindent 12 }}
++          readinessProbe:
++            {{- toYaml .readiness | nindent 12 }}
++          {{- end }}
+           resources:
+             {{- toYaml .Values.resources | nindent 12 }}
+           env:
+diff -ruN a/podtato-head/templates/deployment-left-arm.yaml podtato-head/templates/deployment-left-arm.yaml
+--- a/podtato-head/templates/deployment-left-arm.yaml	2026-12-03 15:52:10.146112306 +0100
++++ b/podtato-head/templates/deployment-left-arm.yaml	2026-12-03 16:15:16.496487264 +0100
+@@ -56,14 +56,12 @@
+             - name: http
+               containerPort: 9000
+               protocol: TCP
+-          # livenessProbe:
+-          #   httpGet:
+-          #     path: /
+-          #     port: http
+-          # readinessProbe:
+-          #   httpGet:
+-          #     path: /
+-          #     port: http
++          {{- with .Values.probes }}
++          livenessProbe:
++            {{- toYaml .liveness | nindent 12 }}
++          readinessProbe:
++            {{- toYaml .readiness | nindent 12 }}
++          {{- end }}
+           resources:
+             {{- toYaml .Values.resources | nindent 12 }}
+           env:
+diff -ruN a/podtato-head/templates/deployment-left-leg.yaml podtato-head/templates/deployment-left-leg.yaml
+--- a/podtato-head/templates/deployment-left-leg.yaml	2026-12-03 15:52:10.146112306 +0100
++++ b/podtato-head/templates/deployment-left-leg.yaml	2026-12-03 16:15:16.496487264 +0100
+@@ -56,14 +56,12 @@
+             - name: http
+               containerPort: 9000
+               protocol: TCP
+-          # livenessProbe:
+-          #   httpGet:
+-          #     path: /
+-          #     port: http
+-          # readinessProbe:
+-          #   httpGet:
+-          #     path: /
+-          #     port: http
++          {{- with .Values.probes }}
++          livenessProbe:
++            {{- toYaml .liveness | nindent 12 }}
++          readinessProbe:
++            {{- toYaml .readiness | nindent 12 }}
++          {{- end }}
+           resources:
+             {{- toYaml .Values.resources | nindent 12 }}
+           env:     
+diff -ruN a/podtato-head/templates/deployment-right-arm.yaml podtato-head/templates/deployment-right-arm.yaml
+--- a/podtato-head/templates/deployment-right-arm.yaml	2026-12-03 15:52:10.146112306 +0100
++++ b/podtato-head/templates/deployment-right-arm.yaml	2026-12-03 16:15:16.496487264 +0100
+@@ -56,14 +56,12 @@
+             - name: http
+               containerPort: 9000
+               protocol: TCP
+-          # livenessProbe:
+-          #   httpGet:
+-          #     path: /
+-          #     port: http
+-          # readinessProbe:
+-          #   httpGet:
+-          #     path: /
+-          #     port: http
++          {{- with .Values.probes }}
++          livenessProbe:
++            {{- toYaml .liveness | nindent 12 }}
++          readinessProbe:
++            {{- toYaml .readiness | nindent 12 }}
++          {{- end }}
+           resources:
+             {{- toYaml .Values.resources | nindent 12 }}
+           env:
+diff -ruN a/podtato-head/templates/deployment-right-leg.yaml podtato-head/templates/deployment-right-leg.yaml
+--- a/podtato-head/templates/deployment-right-leg.yaml	2026-12-03 15:52:10.146112306 +0100
++++ b/podtato-head/templates/deployment-right-leg.yaml	2026-12-03 16:15:16.497487266 +0100
+@@ -56,14 +56,12 @@
+             - name: http
+               containerPort: 9000
+               protocol: TCP
+-          # livenessProbe:
+-          #   httpGet:
+-          #     path: /
+-          #     port: http
+-          # readinessProbe:
+-          #   httpGet:
+-          #     path: /
+-          #     port: http
++          {{- with .Values.probes }}
++          livenessProbe:
++            {{- toYaml .liveness | nindent 12 }}
++          readinessProbe:
++            {{- toYaml .readiness | nindent 12 }}
++          {{- end }}
+           resources:
+             {{- toYaml .Values.resources | nindent 12 }}
+           env:
+diff -ruN a/podtato-head/values.yaml podtato-head/values.yaml
+--- a/podtato-head/values.yaml	2026-12-03 15:52:10.147112332 +0100
++++ b/podtato-head/values.yaml	2026-12-03 16:15:16.508487296 +0100
+@@ -100,6 +100,11 @@
+   #    hosts:
+   #      - chart-example.local
+ 
++# --- LAB PATCH (vendor/patches/podtato-head-probes.patch) : probes pilotées par values ---
++probes: {}
++  # liveness: {httpGet: {path: /, port: http}, periodSeconds: 10}
++  # readiness: {httpGet: {path: /, port: http}, periodSeconds: 5}
++
+ resources: {}
+   # We usually recommend not to specify default resources and to leave this as a conscious
+   # choice for the user. This also increases chances charts run on environments with little

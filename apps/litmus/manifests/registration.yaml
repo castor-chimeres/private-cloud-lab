@@ -74,6 +74,13 @@ data:
       gql "$(jq -n --arg p "$PID" --arg e "$ENV_ID" '{query:"mutation($p:ID!,$r:CreateEnvironmentRequest!){createEnvironment(projectID:$p,request:$r){environmentID}}",variables:{p:$p,r:{environmentID:$e,name:$e,type:"NON_PROD",description:"Environnement du laboratoire local"}}}')" | jq -c .
     fi
 
+    HUB_NAME="chaos-lab ChaosHub"; HUB_URL=${HUB_URL:-git://git-source.git-source.svc.cluster.local:9418/chaos-charts.git}
+    HAS_HUB=$(gql "$(jq -n --arg p "$PID" '{query:"query($p:ID!){listChaosHub(projectID:$p){name}}",variables:{p:$p}}')" | jq -r --arg n "$HUB_NAME" '.data.listChaosHub[]?|select(.name==$n)|.name')
+    if [ -z "$HAS_HUB" ]; then
+      log "ajout du ChaosHub local $HUB_NAME ($HUB_URL)"
+      gql "$(jq -n --arg p "$PID" --arg n "$HUB_NAME" --arg u "$HUB_URL" '{query:"mutation($p:ID!,$r:CreateChaosHubRequest!){addChaosHub(projectID:$p,request:$r){id}}",variables:{p:$p,r:{name:$n,description:"Copie versionnee de litmuschaos/chaos-charts 3.30.0 (vendor/chaos-charts)",repoURL:$u,repoBranch:"main",isPrivate:false,authType:"NONE",remoteHub:""}}}')" | jq -c .
+    fi
+
     kubectl create configmap litmus-chaos-lab-ids --from-literal=PROJECT_ID="$PID" --from-literal=PROJECT_NAME="$PROJECT_NAME" \
       --from-literal=ENVIRONMENT_ID="$ENV_ID" --from-literal=INFRA_NAME="$INFRA_NAME" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
