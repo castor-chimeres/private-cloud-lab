@@ -14,7 +14,9 @@ Environnement : Windows 11, Docker Desktop (WSL2), minikube `chaos-lab` 3 nœuds
 | `podtato-pod-network-latency-hat` (réseau, 200 ms) | Pass, probes 100 %, score 100, loadgen 217×200, nettoyage OK — `tc netem` fonctionne sous le noyau WSL2 | `reports/evidence/resilient-podtato-pod-network-latency-hat-20261203T192247.json` |
 | `podtato-chain-delete-then-cpu` (workflow composé) | 2 étapes Pass, probes 100 %, score 100, loadgen 284×200, nettoyage OK | `reports/evidence/resilient-podtato-chain-delete-then-cpu-20261203T192702.json` |
 
-Défaut découvert pendant ces tests et corrigé : workflow-controller démarré avant `workflow-controller-configmap` → instanceID vide → workflows ChaosCenter jamais pris en charge (aucune exécution possible sur une installation neuve). Correction : le Job `litmus-registration` redémarre le contrôleur si nécessaire ; nouveau test `verify`.
+Défauts découverts pendant ces tests et corrigés :
+- ChaosHub figé sur l'ancien catalogue (`non-fast-forward update`) : repli suppression + ré-ajout dans le Job `litmus-chaoshub` (ADR-0012), vérifié sur le cluster.
+- workflow-controller démarré avant `workflow-controller-configmap` → instanceID vide → workflows ChaosCenter jamais pris en charge (aucune exécution possible sur une installation neuve). Correction : le Job `litmus-registration` redémarre le contrôleur si nécessaire ; nouveau test `verify`.
 
 Non testé sous Windows : les 39 autres expériences, dont **toutes les expériences nœud** (confirmation explicite requise), le profil fragile, `lab.ps1 verify` complet après ces modifications, le redémarrage `stop/start` du laboratoire.
 
