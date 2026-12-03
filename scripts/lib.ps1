@@ -59,8 +59,8 @@ function Invoke-Native {
 
 # kubectl TOUJOURS avec le kubeconfig dédié et un contexte explicite (garde-fou : jamais un autre cluster).
 function Invoke-Kubectl {
-    param([string[]]$Arguments, [switch]$AllowFail)
-    return Invoke-Native 'kubectl' (@('--kubeconfig', $Kubeconfig, '--context', $ProfileName) + $Arguments) -AllowFail:$AllowFail
+    param([string[]]$Arguments, [switch]$AllowFail, [switch]$Quiet)
+    return Invoke-Native 'kubectl' (@('--kubeconfig', $Kubeconfig, '--context', $ProfileName) + $Arguments) -AllowFail:$AllowFail -Quiet:$Quiet
 }
 
 function Assert-LabContext {
@@ -189,7 +189,8 @@ function Get-LitmusProjectId {
 
 # ---------- Argo CD ----------
 function Get-ArgoApps {
-    $j = Invoke-Kubectl @('-n','argocd','get','applications.argoproj.io','-o','json') | ConvertFrom-Json
+    # -Quiet : appelé toutes les 10 s par Wait-ArgoApps, le JSON complet saturait le journal versionné
+    $j = Invoke-Kubectl @('-n','argocd','get','applications.argoproj.io','-o','json') -Quiet | ConvertFrom-Json
     return $j.items | ForEach-Object {
         [pscustomobject]@{ Name = $_.metadata.name; Sync = $_.status.sync.status; Health = $_.status.health.status; Revision = ($_.status.sync.revision -as [string]) }
     }
@@ -215,45 +216,36 @@ function Invoke-ArgoRefresh {
 }
 
 # ---------- Git (source locale dans le cluster + remote optionnel) ----------
-# git push vers git-source via port-forward, borné dans le temps : un pod qui redémarre pendant le push
-# laissait git pendu indéfiniment. On attend le pod Ready, puis timeout + nouvel essai avec un port-forward neuf.
+# Publication de HEAD (répertoire courant) dans le dépôt nu /data/<Repo>.git de git-source.
+# Transport : bundle Git envoyé sur l'entrée standard de `kubectl exec`, puis `git fetch` dans le pod.
+# Pas de `git push` via `kubectl port-forward` : sous Windows, le port-forward ne propage pas la fermeture des
+# connexions et le push restait pendu (avec ou sans données reçues côté serveur).
+# Borné dans le temps, réessayé, et vérifié : la référence distante doit être égale au HEAD local.
 function Invoke-GitPush {
-    param([string]$Url, [int]$TimeoutSec = 120, [int]$Attempts = 3)
+    param([string]$Repo, [int]$TimeoutSec = 120, [int]$Attempts = 3)
     $logFile = Join-Path $LogDir ("lab-{0}.log" -f (Get-Date -Format 'yyyyMMdd'))
+    $bundle = Join-Path $WorkDir "push-$Repo.bundle"
+    $out = Join-Path $WorkDir 'git-push.out'; $err = Join-Path $WorkDir 'git-push.err'
+    Invoke-Native 'git' @('bundle','create',$bundle,'HEAD') -Quiet | Out-Null
+    $local = (Invoke-Native 'git' @('rev-parse','HEAD') -Quiet).Trim()
+    $sh = "cat > /tmp/$Repo.bundle && git -C /data/$Repo.git bundle verify -q /tmp/$Repo.bundle && " +
+          "git -C /data/$Repo.git fetch -q --force --update-head-ok /tmp/$Repo.bundle +HEAD:refs/heads/main && " +
+          "rm -f /tmp/$Repo.bundle && git -C /data/$Repo.git rev-parse refs/heads/main"
     for ($i = 1; $i -le $Attempts; $i++) {
         Invoke-Kubectl @('-n','git-source','wait','--for=condition=Ready','pod','-l','app=git-source','--timeout=180s') | Out-Null
-        Start-PortForward -Name 'git' -Namespace 'git-source' -Service 'git-source' -LocalPort 19418 -RemotePort 9418
-        $out = Join-Path $WorkDir 'git-push.out'; $err = Join-Path $WorkDir 'git-push.err'
-        $p = Start-Process -FilePath 'git' -ArgumentList @('push','--force',$Url,'HEAD:refs/heads/main') -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+        $kArgs = @('--kubeconfig',$Kubeconfig,'--context',$ProfileName,'-n','git-source','exec','-i','deploy/git-source','--','sh','-c',"`"$sh`"")
+        $p = Start-Process -FilePath 'kubectl' -ArgumentList $kArgs -NoNewWindow -PassThru -RedirectStandardInput $bundle -RedirectStandardOutput $out -RedirectStandardError $err
         $null = $p.Handle   # PS 5.1 : sans handle, ExitCode est vide après la sortie
-        # kubectl port-forward (Windows) ne propage pas la fermeture côté serveur : après un push qui transfère
-        # des objets, le client git reste pendu alors que la référence distante est déjà à jour. On le détecte.
-        $local = (& git rev-parse HEAD).Trim()
-        $deadline = (Get-Date).AddSeconds($TimeoutSec); $done = $false; $landed = $false
-        while (-not $done -and (Get-Date) -lt $deadline) {
-            $done = $p.WaitForExit(3000)
-            if (-not $done) { $landed = ((Get-GitRemoteRef $Url) -eq $local); if ($landed) { break } }
-        }
+        $done = $p.WaitForExit($TimeoutSec * 1000)
         if (-not $done) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+        $remote = ((Get-Content $out -ErrorAction SilentlyContinue) -join '').Trim()
         $text = ((Get-Content $out, $err -ErrorAction SilentlyContinue) -join "`n")
-        if ($landed) { $text += "`n(référence distante = $local : push abouti, client git bloqué par le port-forward arrêté)" }
-        Add-Content -Path $logFile -Value "`$ git push --force $Url HEAD:refs/heads/main (tentative $i/$Attempts)`n$text" -ErrorAction SilentlyContinue
-        if ($landed -or ($done -and $p.ExitCode -eq 0)) { return }
-        $why = if ($done) { "code $($p.ExitCode)" } else { "timeout ${TimeoutSec}s" }
-        Write-Log "git push $Url : échec ($why), tentative $i/$Attempts ; port-forward relancé." 'WARN'
-        Stop-PortForward -Name 'git'
+        Add-Content -Path $logFile -Value "`$ publication $Repo.git (bundle via kubectl exec, tentative $i/$Attempts) : local=$local distant=$remote`n$text" -ErrorAction SilentlyContinue
+        if ($done -and $p.ExitCode -eq 0 -and $remote -eq $local) { Remove-Item $bundle -Force -ErrorAction SilentlyContinue; return }
+        $why = if (-not $done) { "timeout ${TimeoutSec}s" } elseif ($p.ExitCode -ne 0) { "code $($p.ExitCode)" } else { "référence distante $remote != $local" }
+        Write-Log "publication $Repo.git : échec ($why), tentative $i/$Attempts." 'WARN'
     }
-    Stop-Lab "git push $Url : échec après $Attempts tentatives (voir le journal ; 'kubectl -n git-source logs deploy/git-source')."
-}
-
-# SHA de refs/heads/main sur le dépôt distant ('' si injoignable) ; borné à 10 s.
-function Get-GitRemoteRef {
-    param([string]$Url)
-    $o = Join-Path $WorkDir 'git-ls-remote.out'
-    $p = Start-Process -FilePath 'git' -ArgumentList @('ls-remote',$Url,'refs/heads/main') -NoNewWindow -PassThru -RedirectStandardOutput $o -RedirectStandardError "$o.err"
-    if (-not $p.WaitForExit(10000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; return '' }
-    $line = Get-Content $o -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($line) { return ($line -split '\s+')[0] } else { return '' }
+    Stop-Lab "publication $Repo.git : échec après $Attempts tentatives (voir le journal ; 'kubectl -n git-source logs deploy/git-source')."
 }
 
 function Publish-Source {
@@ -266,7 +258,7 @@ function Publish-Source {
         # `git status` le verrait toujours « modifié » alors que rien n'est indexé (commit vide -> échec).
         Invoke-Native 'git' @('diff','--cached','--quiet') -AllowFail -Quiet | Out-Null
         if ($global:LabExit -ne 0) { Invoke-Native 'git' @('-c','user.name=chaos-lab','-c','user.email=chaos-lab@localhost','commit','-m',$Message) | Out-Null }
-        Invoke-GitPush 'git://127.0.0.1:19418/chaos-lab.git'
+        Invoke-GitPush 'chaos-lab'
         # catalogue ChaosHub : copie vendorisée -> dépôt chaos-charts.git (commit déterministe : pas de resync inutile)
         $tmp = Join-Path $WorkDir 'hub-push'
         if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
@@ -284,7 +276,7 @@ function Publish-Source {
             Invoke-Native 'git' @('init','-q','-b','main') | Out-Null
             Invoke-Native 'git' @('add','-A') | Out-Null
             Invoke-Native 'git' @('-c','user.name=chaos-lab','-c','user.email=chaos-lab@localhost','commit','-q','-m','chaos-charts vendored copy') | Out-Null
-            Invoke-GitPush 'git://127.0.0.1:19418/chaos-charts.git'
+            Invoke-GitPush 'chaos-charts'
         } finally { Pop-Location; Remove-Item Env:GIT_AUTHOR_DATE, Env:GIT_COMMITTER_DATE -ErrorAction SilentlyContinue }
         if (-not $NoOrigin) {
             $remote = Invoke-Native 'git' @('remote') -Quiet
