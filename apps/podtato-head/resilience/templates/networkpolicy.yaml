@@ -21,6 +21,9 @@ spec:
   podSelector: {matchLabels: {app.kubernetes.io/component: podtato-head-entry}}
   policyTypes: [Ingress]
   ingress:
-    - from: [{podSelector: {}}]
+    - from:
+        - podSelector: {}                      # générateur de charge et pods du namespace
+        - namespaceSelector:                   # runners Litmus : les probes HTTP s'exécutent depuis le namespace litmus
+            matchLabels: {kubernetes.io/metadata.name: litmus}
       ports: [{port: 9000, protocol: TCP}]
 {{- end }}
