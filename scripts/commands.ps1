@@ -1,4 +1,4 @@
-# Commandes de lab.ps1. Chaque fonction est idempotente et vérifie le contexte avant toute action sur le cluster.
+﻿# Commandes de lab.ps1. Chaque fonction est idempotente et vérifie le contexte avant toute action sur le cluster.
 
 function Invoke-Doctor {
     Write-Log "=== doctor : vérification des prérequis ==="

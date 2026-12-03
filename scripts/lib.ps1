@@ -1,4 +1,4 @@
-# Bibliothèque commune de lab.ps1 (dot-sourcée). PowerShell 5.1+ / 7+. Aucun secret n'est écrit dans Git :
+﻿# Bibliothèque commune de lab.ps1 (dot-sourcée). PowerShell 5.1+ / 7+. Aucun secret n'est écrit dans Git :
 # les secrets générés vivent dans .work/secrets.json (ignoré par Git).
 # (pas de Set-StrictMode : l'accès à des propriétés absentes du JSON de kubectl doit rester tolérant)
 
@@ -131,7 +131,7 @@ function Start-PortForward {
     $p = Start-Process -FilePath 'kubectl' -ArgumentList $pfArgs -PassThru -WindowStyle Hidden
     $p.Id | Set-Content $pidFile
     Start-Sleep -Seconds 2
-    Write-Log "Port-forward $Name : localhost:$LocalPort -> $Namespace/$Service:$RemotePort (pid $($p.Id)), lié à 127.0.0.1 uniquement." 'OK'
+    Write-Log "Port-forward $Name : localhost:$LocalPort -> $Namespace/${Service}:$RemotePort (pid $($p.Id)), lié à 127.0.0.1 uniquement." 'OK'
 }
 
 function Stop-PortForwards {

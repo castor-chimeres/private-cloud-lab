@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Point d'entrée unique du laboratoire GitOps de Chaos Engineering (Minikube + Calico + Argo CD + LitmusChaos + Podtato-head).
 .DESCRIPTION
