@@ -11,10 +11,6 @@ spec:
       targetRevision: main
       path: vendor/charts/litmus
       helm: {releaseName: litmus, valueFiles: [$repo/apps/litmus/values/platform.yaml]}
-    - repoURL: git://git-source.git-source.svc.cluster.local:9418/chaos-lab.git              # agent / Chaos Infrastructure (opérateur, subscriber, workflow-controller, CRD...)
-      targetRevision: main
-      path: vendor/charts/litmus-agent
-      helm: {releaseName: litmus-agent, valueFiles: [$repo/apps/litmus/values/agent.yaml]}
     - repoURL: git://git-source.git-source.svc.cluster.local:9418/chaos-lab.git              # namespace, enregistrement, ChaosHub, garde-fous
       targetRevision: main
       path: apps/litmus/manifests
