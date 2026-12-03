@@ -173,7 +173,6 @@ def workflow(wid, title, hyp, groups, confirm, dur, blast, stop, restore):
     templates.insert(0, {"name": "argowf-chaos", "steps": steps})
     templates.append({"name": "cleanup-chaos-resources", "container": {"image": K8S, "command": ["sh", "-c"],
         "args": [f"kubectl delete chaosengine -l context={NS_APP}_{wid} -n {{{{workflow.parameters.adminModeNamespace}}}} --ignore-not-found"]}})
-    steps.append([{"name": "cleanup-chaos-resources", "template": "cleanup-chaos-resources"}])
     all_eng = [EXP[x] for g in groups for x in g]
     for e in all_eng:   # le contexte des engines du workflow = id du workflow
         pass
@@ -185,9 +184,9 @@ def workflow(wid, title, hyp, groups, confirm, dur, blast, stop, restore):
             "annotations": {"chaos-lab/hypothesis": hyp, "chaos-lab/blast-radius": blast, "chaos-lab/max-duration": f"{dur}s",
                             "chaos-lab/stop-condition": stop, "chaos-lab/restoration-check": restore,
                             "chaos-lab/requires-confirmation": str(bool(confirm)).lower()}},
-        "spec": {"entrypoint": "argowf-chaos", "serviceAccountName": "argo-chaos",
+        "spec": {"entrypoint": "argowf-chaos", "onExit": "cleanup-chaos-resources", "serviceAccountName": "argo-chaos",
                  "securityContext": {"runAsUser": 1000, "runAsNonRoot": True},
-                 "activeDeadlineSeconds": dur, "arguments": {"parameters": params}, "templates": templates}}
+                 "activeDeadlineSeconds": dur + 240, "arguments": {"parameters": params}, "templates": templates}}
 
 def write(path, obj_or_text, multi=False):
     os.makedirs(os.path.dirname(path), exist_ok=True)

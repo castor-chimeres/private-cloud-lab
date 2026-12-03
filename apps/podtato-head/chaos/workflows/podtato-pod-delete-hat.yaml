@@ -16,11 +16,12 @@ metadata:
     chaos-lab/requires-confirmation: 'false'
 spec:
   entrypoint: argowf-chaos
+  onExit: cleanup-chaos-resources
   serviceAccountName: argo-chaos
   securityContext:
     runAsUser: 1000
     runAsNonRoot: true
-  activeDeadlineSeconds: 120
+  activeDeadlineSeconds: 360
   arguments:
     parameters:
     - name: adminModeNamespace
@@ -32,8 +33,6 @@ spec:
     steps:
     - - name: run-chaos-1
         template: run-chaos-1
-    - - name: cleanup-chaos-resources
-        template: cleanup-chaos-resources
   - name: run-chaos-1
     inputs:
       artifacts:
