@@ -51,11 +51,6 @@ spec:
                 context: podtato-head_chain-delete-then-cpu
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-delete-hat
-              annotations:
-                chaos-lab/hypothesis: "Si le pod `hat` est supprim\xE9, l'application reste disponible\
-                  \ (profil r\xE9silient) ou se r\xE9tablit seule (profil fragile)."
-                chaos-lab/blast-radius: 1 composant (hat), namespace podtato-head
-                chaos-lab/max-duration: 120s
               generateName: pod-delete-hat-
             spec:
               engineState: active
@@ -151,11 +146,6 @@ spec:
                 context: podtato-head_chain-delete-then-cpu
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-cpu-hog-hat
-              annotations:
-                chaos-lab/hypothesis: "Une saturation CPU du `hat` n'emp\xEAche pas l'application\
-                  \ de r\xE9pondre (limites CPU du profil r\xE9silient)."
-                chaos-lab/blast-radius: 1 conteneur (hat), 1 coeur
-                chaos-lab/max-duration: 150s
               generateName: pod-cpu-hog-hat-
             spec:
               engineState: active

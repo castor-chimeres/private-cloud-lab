@@ -62,10 +62,6 @@ spec:
                 context: podtato-head_node-cpu-hog-worker
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: node-cpu-hog-worker
-              annotations:
-                chaos-lab/hypothesis: La saturation CPU du worker n'interrompt pas l'application.
-                chaos-lab/blast-radius: "1 n\u0153ud (chaos-lab-m03)"
-                chaos-lab/max-duration: 180s
               generateName: node-cpu-hog-worker-
             spec:
               engineState: active

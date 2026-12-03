@@ -140,7 +140,8 @@ def engine_cr(e, workflow=False, ctx=None):
     spec = engine_spec(e, "active" if workflow else "stop")
     md = {"namespace": NS_INFRA, "labels": {"context": f"{NS_APP}_{ctx or e['id']}", "app.kubernetes.io/part-of": "podtato-head", "chaos-lab/experiment": e["id"]},
           "annotations": {"chaos-lab/hypothesis": e["hyp"], "chaos-lab/blast-radius": e["blast"], "chaos-lab/max-duration": f"{e['dur']}s"}}
-    if workflow: md["generateName"] = f"{e['id']}-"
+    if workflow:   # ChaosCenter exige que TOUTES les annotations d'un engine de workflow soient des listes JSON probeRef
+        md.pop("annotations"); md["generateName"] = f"{e['id']}-"
     else: md["name"] = e["id"]
     return {"apiVersion": "litmuschaos.io/v1alpha1", "kind": "ChaosEngine", "metadata": md, "spec": spec}
 

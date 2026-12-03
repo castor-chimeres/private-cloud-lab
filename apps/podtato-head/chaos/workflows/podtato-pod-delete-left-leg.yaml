@@ -49,11 +49,6 @@ spec:
                 context: podtato-head_pod-delete-left-leg
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-delete-left-leg
-              annotations:
-                chaos-lab/hypothesis: "Si le pod `left-leg` est supprim\xE9, l'application reste\
-                  \ disponible ou se r\xE9tablit seule."
-                chaos-lab/blast-radius: 1 composant (left-leg)
-                chaos-lab/max-duration: 120s
               generateName: pod-delete-left-leg-
             spec:
               engineState: active

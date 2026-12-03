@@ -51,11 +51,6 @@ spec:
                 context: podtato-head_parallel-delete-and-latency
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-delete-left-leg
-              annotations:
-                chaos-lab/hypothesis: "Si le pod `left-leg` est supprim\xE9, l'application reste\
-                  \ disponible ou se r\xE9tablit seule."
-                chaos-lab/blast-radius: 1 composant (left-leg)
-                chaos-lab/max-duration: 120s
               generateName: pod-delete-left-leg-
             spec:
               engineState: active
@@ -151,11 +146,6 @@ spec:
                 context: podtato-head_parallel-delete-and-latency
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-network-latency-hat
-              annotations:
-                chaos-lab/hypothesis: "Une latence de 2 s vers `hat` d\xE9grade le temps de r\xE9\
-                  ponse sans rendre l'application indisponible."
-                chaos-lab/blast-radius: 1 pod (hat) ; interface eth0
-                chaos-lab/max-duration: 150s
               generateName: pod-network-latency-hat-
             spec:
               engineState: active

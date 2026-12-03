@@ -49,11 +49,6 @@ spec:
                 context: podtato-head_pod-cpu-hog-hat
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-cpu-hog-hat
-              annotations:
-                chaos-lab/hypothesis: "Une saturation CPU du `hat` n'emp\xEAche pas l'application\
-                  \ de r\xE9pondre (limites CPU du profil r\xE9silient)."
-                chaos-lab/blast-radius: 1 conteneur (hat), 1 coeur
-                chaos-lab/max-duration: 150s
               generateName: pod-cpu-hog-hat-
             spec:
               engineState: active

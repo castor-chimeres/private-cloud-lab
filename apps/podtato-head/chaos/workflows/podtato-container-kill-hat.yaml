@@ -49,11 +49,6 @@ spec:
                 context: podtato-head_container-kill-hat
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: container-kill-hat
-              annotations:
-                chaos-lab/hypothesis: "Le kill du conteneur `hat` est absorb\xE9 par le red\xE9\
-                  marrage kubelet ; le service reste disponible."
-                chaos-lab/blast-radius: 1 conteneur (hat)
-                chaos-lab/max-duration: 120s
               generateName: container-kill-hat-
             spec:
               engineState: active

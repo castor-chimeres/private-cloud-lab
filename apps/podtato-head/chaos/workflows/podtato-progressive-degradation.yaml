@@ -53,11 +53,6 @@ spec:
                 context: podtato-head_progressive-degradation
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-network-latency-hat
-              annotations:
-                chaos-lab/hypothesis: "Une latence de 2 s vers `hat` d\xE9grade le temps de r\xE9\
-                  ponse sans rendre l'application indisponible."
-                chaos-lab/blast-radius: 1 pod (hat) ; interface eth0
-                chaos-lab/max-duration: 150s
               generateName: pod-network-latency-hat-
             spec:
               engineState: active
@@ -159,11 +154,6 @@ spec:
                 context: podtato-head_progressive-degradation
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-network-loss-hat
-              annotations:
-                chaos-lab/hypothesis: "Une perte de paquets totale vers `hat` est d\xE9tect\xE9\
-                  e ; l'application se r\xE9tablit apr\xE8s l'injection."
-                chaos-lab/blast-radius: 1 pod (hat)
-                chaos-lab/max-duration: 150s
               generateName: pod-network-loss-hat-
             spec:
               engineState: active
@@ -263,11 +253,6 @@ spec:
                 context: podtato-head_progressive-degradation
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-network-partition-hat
-              annotations:
-                chaos-lab/hypothesis: "Une partition r\xE9seau isolant `hat` (NetworkPolicy temporaire,\
-                  \ appliqu\xE9e par Calico) est d\xE9tect\xE9e puis lev\xE9e."
-                chaos-lab/blast-radius: "1 composant (hat) isol\xE9 via NetworkPolicy"
-                chaos-lab/max-duration: 150s
               generateName: pod-network-partition-hat-
             spec:
               engineState: active

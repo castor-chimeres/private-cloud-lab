@@ -49,11 +49,6 @@ spec:
                 context: podtato-head_pod-network-loss-hat
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-network-loss-hat
-              annotations:
-                chaos-lab/hypothesis: "Une perte de paquets totale vers `hat` est d\xE9tect\xE9\
-                  e ; l'application se r\xE9tablit apr\xE8s l'injection."
-                chaos-lab/blast-radius: 1 pod (hat)
-                chaos-lab/max-duration: 150s
               generateName: pod-network-loss-hat-
             spec:
               engineState: active

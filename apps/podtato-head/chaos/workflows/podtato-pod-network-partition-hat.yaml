@@ -49,11 +49,6 @@ spec:
                 context: podtato-head_pod-network-partition-hat
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-network-partition-hat
-              annotations:
-                chaos-lab/hypothesis: "Une partition r\xE9seau isolant `hat` (NetworkPolicy temporaire,\
-                  \ appliqu\xE9e par Calico) est d\xE9tect\xE9e puis lev\xE9e."
-                chaos-lab/blast-radius: "1 composant (hat) isol\xE9 via NetworkPolicy"
-                chaos-lab/max-duration: 150s
               generateName: pod-network-partition-hat-
             spec:
               engineState: active

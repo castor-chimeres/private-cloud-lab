@@ -49,11 +49,6 @@ spec:
                 context: podtato-head_pod-delete-hat
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-delete-hat
-              annotations:
-                chaos-lab/hypothesis: "Si le pod `hat` est supprim\xE9, l'application reste disponible\
-                  \ (profil r\xE9silient) ou se r\xE9tablit seule (profil fragile)."
-                chaos-lab/blast-radius: 1 composant (hat), namespace podtato-head
-                chaos-lab/max-duration: 120s
               generateName: pod-delete-hat-
             spec:
               engineState: active

@@ -49,10 +49,6 @@ spec:
                 context: podtato-head_pod-network-duplication-hat
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-network-duplication-hat
-              annotations:
-                chaos-lab/hypothesis: La duplication de paquets vers `hat` n'a pas d'impact fonctionnel.
-                chaos-lab/blast-radius: 1 pod (hat)
-                chaos-lab/max-duration: 150s
               generateName: pod-network-duplication-hat-
             spec:
               engineState: active

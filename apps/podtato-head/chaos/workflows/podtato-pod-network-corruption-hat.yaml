@@ -49,11 +49,6 @@ spec:
                 context: podtato-head_pod-network-corruption-hat
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-network-corruption-hat
-              annotations:
-                chaos-lab/hypothesis: "50 % de paquets corrompus vers `hat` sont absorb\xE9s par\
-                  \ les retransmissions TCP."
-                chaos-lab/blast-radius: 1 pod (hat)
-                chaos-lab/max-duration: 150s
               generateName: pod-network-corruption-hat-
             spec:
               engineState: active

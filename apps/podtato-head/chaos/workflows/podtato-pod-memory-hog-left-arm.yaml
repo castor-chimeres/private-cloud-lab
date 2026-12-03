@@ -49,11 +49,6 @@ spec:
                 context: podtato-head_pod-memory-hog-left-arm
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-memory-hog-left-arm
-              annotations:
-                chaos-lab/hypothesis: "Une pression m\xE9moire sur `left-arm` (limite 128Mi en\
-                  \ r\xE9silient) provoque au pire un OOMKill r\xE9cup\xE9r\xE9 par kubelet."
-                chaos-lab/blast-radius: 1 conteneur (left-arm)
-                chaos-lab/max-duration: 150s
               generateName: pod-memory-hog-left-arm-
             spec:
               engineState: active

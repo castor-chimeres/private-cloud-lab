@@ -49,11 +49,6 @@ spec:
                 context: podtato-head_pod-dns-error-entry
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: pod-dns-error-entry
-              annotations:
-                chaos-lab/hypothesis: "Une panne DNS pour `hat` c\xF4t\xE9 `entry` rend l'assemblage\
-                  \ incomplet pendant l'injection ; retour \xE0 la normale ensuite."
-                chaos-lab/blast-radius: "1 pod (entry), r\xE9solution de podtato-head-hat"
-                chaos-lab/max-duration: 150s
               generateName: pod-dns-error-entry-
             spec:
               engineState: active

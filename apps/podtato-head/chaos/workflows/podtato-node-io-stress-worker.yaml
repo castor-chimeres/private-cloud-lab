@@ -62,11 +62,6 @@ spec:
                 context: podtato-head_node-io-stress-worker
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: node-io-stress-worker
-              annotations:
-                chaos-lab/hypothesis: Une pression disque (10 %) sur le worker n'interrompt pas
-                  l'application.
-                chaos-lab/blast-radius: "1 n\u0153ud (chaos-lab-m03), stockage"
-                chaos-lab/max-duration: 180s
               generateName: node-io-stress-worker-
             spec:
               engineState: active

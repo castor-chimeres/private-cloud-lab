@@ -62,12 +62,6 @@ spec:
                 context: podtato-head_node-drain-worker
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: node-drain-worker
-              annotations:
-                chaos-lab/hypothesis: "Le drain du worker chaos-lab-m03 (indisponibilit\xE9 d'un\
-                  \ worker) laisse l'application disponible en profil r\xE9silient."
-                chaos-lab/blast-radius: "1 n\u0153ud (chaos-lab-m03) : TOUS les pods qui y tournent,\
-                  \ y compris la plateforme \xE9ventuellement"
-                chaos-lab/max-duration: 240s
               generateName: node-drain-worker-
             spec:
               engineState: active

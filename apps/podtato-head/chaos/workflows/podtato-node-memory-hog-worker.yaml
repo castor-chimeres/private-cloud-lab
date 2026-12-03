@@ -62,11 +62,6 @@ spec:
                 context: podtato-head_node-memory-hog-worker
                 app.kubernetes.io/part-of: podtato-head
                 chaos-lab/experiment: node-memory-hog-worker
-              annotations:
-                chaos-lab/hypothesis: "30 % de m\xE9moire consomm\xE9e sur le worker n'interrompt\
-                  \ pas l'application."
-                chaos-lab/blast-radius: "1 n\u0153ud (chaos-lab-m03)"
-                chaos-lab/max-duration: 180s
               generateName: node-memory-hog-worker-
             spec:
               engineState: active
