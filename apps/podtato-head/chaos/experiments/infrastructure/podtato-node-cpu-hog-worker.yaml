@@ -1,0 +1,180 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: podtato-node-cpu-hog-worker
+  namespace: litmus
+  labels:
+    app.kubernetes.io/part-of: podtato-head
+    chaos-lab/managed-by: podtato-chaos-publisher
+    chaos-lab/experiment: node-cpu-hog-worker
+    chaos-lab/category: infrastructure
+    chaos-lab/risk: élevé
+  annotations:
+    chaos-lab/title: Saturation CPU d'un worker (chaos-lab-m03)
+    chaos-lab/description: 2 cœurs saturés sur chaos-lab-m03 n'interrompent pas l'application.
+    chaos-lab/hypothesis: 2 cœurs saturés sur chaos-lab-m03 n'interrompent pas l'application.
+    chaos-lab/category: infrastructure
+    chaos-lab/tags: '["podtato-head", "infrastructure", "node-cpu-hog", "noeud", "cpu"]'
+    chaos-lab/faults: '["node-cpu-hog"]'
+    chaos-lab/infrastructure: chaos-lab-infra (ChaosCenter, namespace litmus)
+    chaos-lab/target-namespace: ''
+    chaos-lab/target-workload: node/chaos-lab-m03
+    chaos-lab/target-kind: node
+    chaos-lab/target-selector: kubernetes.io/hostname=chaos-lab-m03
+    chaos-lab/target-container: '-'
+    chaos-lab/service-account: podtato-chaos-node
+    chaos-lab/container-runtime: '-'
+    chaos-lab/socket-path: '-'
+    chaos-lab/duration: 60s
+    chaos-lab/intensity: 2 cœurs à 100 %
+    chaos-lab/interval: '-'
+    chaos-lab/affected: 1 nœud (chaos-lab-m03)
+    chaos-lab/selection: nœud nommé
+    chaos-lab/probes: '["podtato-entry-sot", "podtato-entry-continuous", "podtato-entry-eot"]'
+    chaos-lab/success-criteria: 'toutes les probes Pass : SOT entry == 200, entry == 200 pendant l''injection, EOT (entry et microservice ciblé) == 200 sous 120 s'
+    chaos-lab/stop-conditions: SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`
+    chaos-lab/cleanup: revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete
+    chaos-lab/risk: élevé
+    chaos-lab/prerequisites: '["topologie multi-nœuds : cible = worker chaos-lab-m03 (jamais le control-plane)", "confirmation explicite : paramètre de workflow confirmNodeChaos=yes (AGENTS.md)", "les pods
+      de TOUS les namespaces présents sur le nœud sont exposés (y compris plateforme)"]'
+    chaos-lab/max-duration: 360s
+    chaos-lab/requires-confirmation: 'true'
+    chaos-lab/verify: '{"pods": [], "nodes": ["chaos-lab-m03"]}'
+spec:
+  entrypoint: argowf-chaos
+  onExit: cleanup-chaos-resources
+  serviceAccountName: argo-chaos
+  securityContext:
+    runAsUser: 1000
+    runAsNonRoot: true
+  activeDeadlineSeconds: 360
+  arguments:
+    parameters:
+    - name: adminModeNamespace
+      value: litmus
+    - name: appNamespace
+      value: podtato-head
+    - name: confirmNodeChaos
+      value: 'no'
+  templates:
+  - name: argowf-chaos
+    steps:
+    - - name: guard-confirmation
+        template: guard
+    - - name: run-chaos-1
+        template: run-chaos-1
+  - name: guard
+    container:
+      image: busybox:1.37
+      command:
+      - sh
+      - -c
+      args:
+      - 'if [ "{{workflow.parameters.confirmNodeChaos}}" != "yes" ]; then echo ''Expérience NŒUD : renseigner le paramètre confirmNodeChaos=yes pour confirmer (AGENTS.md)''; exit 1; fi'
+  - name: run-chaos-1
+    inputs:
+      artifacts:
+      - name: run-chaos-1
+        path: /tmp/chaosengine.yaml
+        raw:
+          data: |
+            apiVersion: litmuschaos.io/v1alpha1
+            kind: ChaosEngine
+            metadata:
+              namespace: litmus
+              labels:
+                context: podtato-head_node-cpu-hog-worker
+                app.kubernetes.io/part-of: podtato-head
+                chaos-lab/experiment: node-cpu-hog-worker
+              generateName: node-cpu-hog-worker-
+            spec:
+              engineState: active
+              chaosServiceAccount: podtato-chaos-node
+              jobCleanUpPolicy: delete
+              monitoring: false
+              appinfo:
+                appns: ''
+                applabel: ''
+                appkind: ''
+              experiments:
+              - name: node-cpu-hog
+                spec:
+                  components:
+                    env:
+                    - name: TOTAL_CHAOS_DURATION
+                      value: '60'
+                    - name: TARGET_NODES
+                      value: chaos-lab-m03
+                    - name: NODE_CPU_CORE
+                      value: '2'
+                    - name: CPU_LOAD
+                      value: '100'
+                  probe:
+                  - name: podtato-entry-sot
+                    type: httpProbe
+                    mode: SOT
+                    description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 2s
+                      retry: 3
+                      attempt: 3
+                      stopOnFailure: true
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-continuous
+                    type: httpProbe
+                    mode: Continuous
+                    description: Disponibilité de l'entrée PENDANT l'injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 2
+                      attempt: 2
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-eot
+                    type: httpProbe
+                    mode: EOT
+                    description: Récupération de l'entrée sous 120 s APRÈS injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 24
+                      attempt: 24
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+    metadata:
+      labels:
+        weight: '10'
+    container:
+      image: litmuschaos/litmus-checker:3.30.0
+      args:
+      - -file=/tmp/chaosengine.yaml
+      - -saveName=/tmp/engine-name
+  - name: cleanup-chaos-resources
+    container:
+      image: litmuschaos/k8s:3.30.0
+      command:
+      - sh
+      - -c
+      args:
+      - kubectl delete chaosengine -l context=podtato-head_node-cpu-hog-worker -n {{workflow.parameters.adminModeNamespace}} --ignore-not-found

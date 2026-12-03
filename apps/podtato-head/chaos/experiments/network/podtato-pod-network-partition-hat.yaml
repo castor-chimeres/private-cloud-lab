@@ -1,0 +1,184 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: podtato-pod-network-partition-hat
+  namespace: litmus
+  labels:
+    app.kubernetes.io/part-of: podtato-head
+    chaos-lab/managed-by: podtato-chaos-publisher
+    chaos-lab/experiment: pod-network-partition-hat
+    chaos-lab/category: network
+    chaos-lab/risk: moyen
+  annotations:
+    chaos-lab/title: Isolation réseau (hat)
+    chaos-lab/description: L'isolation réseau de `hat` (NetworkPolicy temporaire, appliquée par Calico) rend le chapeau indisponible ; il revient sous 120 s après levée.
+    chaos-lab/hypothesis: L'isolation réseau de `hat` (NetworkPolicy temporaire, appliquée par Calico) rend le chapeau indisponible ; il revient sous 120 s après levée.
+    chaos-lab/category: network
+    chaos-lab/tags: '["podtato-head", "network", "pod-network-partition", "isolation", "networkpolicy"]'
+    chaos-lab/faults: '["pod-network-partition"]'
+    chaos-lab/infrastructure: chaos-lab-infra (ChaosCenter, namespace litmus)
+    chaos-lab/target-namespace: podtato-head
+    chaos-lab/target-workload: deployment/podtato-head-hat
+    chaos-lab/target-kind: deployment
+    chaos-lab/target-selector: app.kubernetes.io/name=podtato-head
+    chaos-lab/target-container: '-'
+    chaos-lab/service-account: podtato-chaos
+    chaos-lab/container-runtime: '-'
+    chaos-lab/socket-path: '-'
+    chaos-lab/duration: 30s
+    chaos-lab/intensity: tout le trafic entrant/sortant de hat bloqué
+    chaos-lab/interval: '-'
+    chaos-lab/affected: tous les pods hat
+    chaos-lab/selection: pods hat (POD_SELECTOR)
+    chaos-lab/probes: '["podtato-entry-sot", "podtato-entry-continuous", "podtato-entry-eot", "podtato-hat-eot"]'
+    chaos-lab/success-criteria: 'toutes les probes Pass : SOT entry == 200, entry == 200 pendant l''injection, EOT (entry et microservice ciblé) == 200 sous 120 s'
+    chaos-lab/stop-conditions: SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`
+    chaos-lab/cleanup: NetworkPolicy temporaire supprimée en fin d'injection
+    chaos-lab/risk: moyen
+    chaos-lab/prerequisites: '["aucun"]'
+    chaos-lab/max-duration: 330s
+    chaos-lab/requires-confirmation: 'false'
+    chaos-lab/verify: '{"pods": ["podtato-head|app.kubernetes.io/name=podtato-head|"], "nodes": []}'
+spec:
+  entrypoint: argowf-chaos
+  onExit: cleanup-chaos-resources
+  serviceAccountName: argo-chaos
+  securityContext:
+    runAsUser: 1000
+    runAsNonRoot: true
+  activeDeadlineSeconds: 330
+  arguments:
+    parameters:
+    - name: adminModeNamespace
+      value: litmus
+    - name: appNamespace
+      value: podtato-head
+  templates:
+  - name: argowf-chaos
+    steps:
+    - - name: run-chaos-1
+        template: run-chaos-1
+  - name: run-chaos-1
+    inputs:
+      artifacts:
+      - name: run-chaos-1
+        path: /tmp/chaosengine.yaml
+        raw:
+          data: |
+            apiVersion: litmuschaos.io/v1alpha1
+            kind: ChaosEngine
+            metadata:
+              namespace: litmus
+              labels:
+                context: podtato-head_pod-network-partition-hat
+                app.kubernetes.io/part-of: podtato-head
+                chaos-lab/experiment: pod-network-partition-hat
+              generateName: pod-network-partition-hat-
+            spec:
+              engineState: active
+              chaosServiceAccount: podtato-chaos
+              jobCleanUpPolicy: delete
+              monitoring: false
+              appinfo:
+                appns: podtato-head
+                applabel: app.kubernetes.io/name=podtato-head
+                appkind: deployment
+              experiments:
+              - name: pod-network-partition
+                spec:
+                  components:
+                    env:
+                    - name: TOTAL_CHAOS_DURATION
+                      value: '30'
+                    - name: POLICY_TYPES
+                      value: all
+                    - name: POD_SELECTOR
+                      value: '{''app.kubernetes.io/component'':''podtato-head-hat''}'
+                    - name: NAMESPACE_SELECTOR
+                      value: '{''kubernetes.io/metadata.name'':''podtato-head''}'
+                  probe:
+                  - name: podtato-entry-sot
+                    type: httpProbe
+                    mode: SOT
+                    description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 2s
+                      retry: 3
+                      attempt: 3
+                      stopOnFailure: true
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-continuous
+                    type: httpProbe
+                    mode: Continuous
+                    description: Disponibilité de l'entrée PENDANT l'injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 2
+                      attempt: 2
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-eot
+                    type: httpProbe
+                    mode: EOT
+                    description: Récupération de l'entrée sous 120 s APRÈS injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 24
+                      attempt: 24
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-hat-eot
+                    type: httpProbe
+                    mode: EOT
+                    description: Récupération du microservice hat (via l'entrée) sous 120 s
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 24
+                      attempt: 24
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/hat/hat.svg
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+    metadata:
+      labels:
+        weight: '10'
+    container:
+      image: litmuschaos/litmus-checker:3.30.0
+      args:
+      - -file=/tmp/chaosengine.yaml
+      - -saveName=/tmp/engine-name
+  - name: cleanup-chaos-resources
+    container:
+      image: litmuschaos/k8s:3.30.0
+      command:
+      - sh
+      - -c
+      args:
+      - kubectl delete chaosengine -l context=podtato-head_pod-network-partition-hat -n {{workflow.parameters.adminModeNamespace}} --ignore-not-found

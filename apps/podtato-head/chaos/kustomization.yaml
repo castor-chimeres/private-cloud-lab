@@ -5,67 +5,90 @@ resources:
 - rbac/rbac.yaml
 - probes/podtato-probes.yaml
 - publisher/publisher.yaml
-- faults/container-kill.yaml
-- faults/node-cpu-hog.yaml
-- faults/node-drain.yaml
-- faults/node-io-stress.yaml
-- faults/node-memory-hog.yaml
-- faults/pod-cpu-hog.yaml
-- faults/pod-delete.yaml
-- faults/pod-dns-error.yaml
-- faults/pod-io-stress.yaml
-- faults/pod-memory-hog.yaml
-- faults/pod-network-corruption.yaml
-- faults/pod-network-duplication.yaml
-- faults/pod-network-latency.yaml
-- faults/pod-network-loss.yaml
-- faults/pod-network-partition.yaml
-- engines/pod-delete-hat.yaml
 - engines/container-kill-hat.yaml
+- engines/disk-fill-right-leg.yaml
+- engines/dns-latency-entry.yaml
+- engines/entry-failure.yaml
+- engines/inter-service-latency-entry-hat.yaml
+- engines/kubelet-service-kill-worker.yaml
+- engines/microservice-failure-right-arm.yaml
+- engines/node-cpu-hog-worker.yaml
+- engines/node-drain-worker.yaml
+- engines/node-io-stress-worker.yaml
+- engines/node-memory-hog-worker.yaml
+- engines/node-taint-worker.yaml
+- engines/pod-autoscaler-hat.yaml
 - engines/pod-cpu-hog-hat.yaml
-- engines/pod-memory-hog-left-arm.yaml
-- engines/pod-io-stress-right-leg.yaml
+- engines/pod-delete-hat.yaml
 - engines/pod-delete-left-leg.yaml
-- engines/pod-network-latency-hat.yaml
-- engines/pod-network-loss-hat.yaml
+- engines/pod-delete-multi.yaml
+- engines/pod-dns-error-entry.yaml
+- engines/pod-dns-spoof-entry.yaml
+- engines/pod-http-latency-hat.yaml
+- engines/pod-http-modify-body-hat.yaml
+- engines/pod-http-modify-header-hat.yaml
+- engines/pod-http-reset-peer-hat.yaml
+- engines/pod-http-status-code-hat.yaml
+- engines/pod-io-stress-right-leg.yaml
+- engines/pod-memory-hog-left-arm.yaml
 - engines/pod-network-corruption-hat.yaml
 - engines/pod-network-duplication-hat.yaml
-- engines/pod-dns-error-entry.yaml
+- engines/pod-network-latency-hat.yaml
+- engines/pod-network-loss-hat.yaml
 - engines/pod-network-partition-hat.yaml
-- engines/node-drain-worker.yaml
-- engines/node-cpu-hog-worker.yaml
-- engines/node-memory-hog-worker.yaml
-- engines/node-io-stress-worker.yaml
+- engines/pod-network-rate-limit-hat.yaml
+- experiments/composed/podtato-cascade-failure.yaml
+- experiments/composed/podtato-chain-delete-then-cpu.yaml
+- experiments/composed/podtato-cpu-memory-simultaneous.yaml
+- experiments/composed/podtato-multi-service-failure.yaml
+- experiments/composed/podtato-network-then-pod-delete.yaml
+- experiments/composed/podtato-parallel-delete-and-latency.yaml
+- experiments/composed/podtato-progressive-degradation.yaml
+- experiments/composed/podtato-recovery-validation.yaml
+- experiments/composed/podtato-resilience-benchmark.yaml
+- experiments/composed/podtato-sequential-microservice-deletion.yaml
+- experiments/infrastructure/podtato-kubelet-service-kill-worker.yaml
+- experiments/infrastructure/podtato-node-cpu-hog-worker.yaml
+- experiments/infrastructure/podtato-node-drain-worker.yaml
+- experiments/infrastructure/podtato-node-io-stress-worker.yaml
+- experiments/infrastructure/podtato-node-memory-hog-worker.yaml
+- experiments/infrastructure/podtato-node-taint-worker.yaml
+- experiments/network/podtato-dns-latency-entry.yaml
+- experiments/network/podtato-inter-service-latency-entry-hat.yaml
+- experiments/network/podtato-pod-dns-error-entry.yaml
+- experiments/network/podtato-pod-dns-spoof-entry.yaml
+- experiments/network/podtato-pod-http-latency-hat.yaml
+- experiments/network/podtato-pod-http-modify-body-hat.yaml
+- experiments/network/podtato-pod-http-modify-header-hat.yaml
+- experiments/network/podtato-pod-http-reset-peer-hat.yaml
+- experiments/network/podtato-pod-http-status-code-hat.yaml
+- experiments/network/podtato-pod-network-corruption-hat.yaml
+- experiments/network/podtato-pod-network-duplication-hat.yaml
+- experiments/network/podtato-pod-network-latency-hat.yaml
+- experiments/network/podtato-pod-network-loss-hat.yaml
+- experiments/network/podtato-pod-network-partition-hat.yaml
+- experiments/network/podtato-pod-network-rate-limit-hat.yaml
+- experiments/workloads/podtato-container-kill-hat.yaml
+- experiments/workloads/podtato-disk-fill-right-leg.yaml
+- experiments/workloads/podtato-entry-failure.yaml
+- experiments/workloads/podtato-microservice-failure-right-arm.yaml
+- experiments/workloads/podtato-pod-autoscaler-hat.yaml
+- experiments/workloads/podtato-pod-cpu-hog-hat.yaml
+- experiments/workloads/podtato-pod-delete-hat.yaml
+- experiments/workloads/podtato-pod-delete-left-leg.yaml
+- experiments/workloads/podtato-pod-delete-multi.yaml
+- experiments/workloads/podtato-pod-io-stress-right-leg.yaml
+- experiments/workloads/podtato-pod-memory-hog-left-arm.yaml
 commonAnnotations:
   argocd.argoproj.io/sync-wave: '10'
+  argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
-- name: podtato-chaos-workflows
+- name: podtato-chaos-publisher-script
   namespace: litmus
   files:
-  - workflows/podtato-pod-delete-hat.yaml
-  - workflows/podtato-container-kill-hat.yaml
-  - workflows/podtato-pod-cpu-hog-hat.yaml
-  - workflows/podtato-pod-memory-hog-left-arm.yaml
-  - workflows/podtato-pod-io-stress-right-leg.yaml
-  - workflows/podtato-pod-delete-left-leg.yaml
-  - workflows/podtato-pod-network-latency-hat.yaml
-  - workflows/podtato-pod-network-loss-hat.yaml
-  - workflows/podtato-pod-network-corruption-hat.yaml
-  - workflows/podtato-pod-network-duplication-hat.yaml
-  - workflows/podtato-pod-dns-error-entry.yaml
-  - workflows/podtato-pod-network-partition-hat.yaml
-  - workflows/podtato-node-drain-worker.yaml
-  - workflows/podtato-node-cpu-hog-worker.yaml
-  - workflows/podtato-node-memory-hog-worker.yaml
-  - workflows/podtato-node-io-stress-worker.yaml
-  - workflows/podtato-chain-delete-then-cpu.yaml
-  - workflows/podtato-parallel-delete-and-latency.yaml
-  - workflows/podtato-progressive-degradation.yaml
-  - workflows/podtato-multi-service-failure.yaml
-  - workflows/podtato-cascade-failure.yaml
+  - publisher/publish.py
   options:
     labels:
       app.kubernetes.io/part-of: podtato-head
-      chaos-lab/role: workflow-definitions

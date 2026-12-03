@@ -26,8 +26,8 @@ spec:
     - repoURL: git://git-source.git-source.svc.cluster.local:9418/chaos-lab.git             # namespace, générateur de trafic
       targetRevision: main
       path: apps/podtato-head/manifests
-    - repoURL: git://git-source.git-source.svc.cluster.local:9418/chaos-lab.git             # ChaosExperiment, ChaosEngine (stop), RBAC, probes, workflows, publication ChaosCenter
-      targetRevision: main
+    - repoURL: git://git-source.git-source.svc.cluster.local:9418/chaos-lab.git             # expériences (WorkflowTemplate), ChaosEngine (stop), probes, RBAC, publication ChaosCenter
+      targetRevision: main                                                                 # (les définitions de faults appartiennent à l'app litmus)
       path: apps/podtato-head/chaos
     - repoURL: git://git-source.git-source.svc.cluster.local:9418/chaos-lab.git
       targetRevision: main

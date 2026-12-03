@@ -234,7 +234,10 @@ function Invoke-Abort {
     Invoke-Kubectl @('-n',$ChaosNs,'delete','pods','-l','app=chaos-runner','--wait=false') -AllowFail | Out-Null
     # 4. remise en état des nœuds (drain/taint) et suppression des NetworkPolicy de partition
     $nodes = (Invoke-Kubectl @('get','nodes','-o','name')) -split "`n" | Where-Object { $_ }
-    foreach ($n in $nodes) { Invoke-Kubectl @('uncordon',($n -replace '^node/','')) -AllowFail | Out-Null }
+    foreach ($n in $nodes) {
+        Invoke-Kubectl @('uncordon',($n -replace '^node/','')) -AllowFail | Out-Null
+        Invoke-Kubectl @('taint','node',($n -replace '^node/',''),'chaos-lab/unavailable-') -AllowFail | Out-Null   # node-taint-worker
+    }
     Invoke-Kubectl @('-n',$AppNs,'delete','networkpolicy','-l','name=pod-network-partition','--ignore-not-found') -AllowFail | Out-Null
     Write-Log "abort terminé. Les ChaosResult et l'historique ChaosCenter sont conservés." 'OK'
 }

@@ -7,27 +7,33 @@ metadata:
     context: podtato-head_pod-io-stress-right-leg
     app.kubernetes.io/part-of: podtato-head
     chaos-lab/experiment: pod-io-stress-right-leg
-  annotations:
-    chaos-lab/hypothesis: Un stress I/O sur `right-leg` ne dégrade pas la disponibilité (application sans état disque).
-    chaos-lab/blast-radius: 1 conteneur (right-leg)
-    chaos-lab/max-duration: 150s
   name: pod-io-stress-right-leg
+  annotations:
+    chaos-lab/hypothesis: Un stress d'écriture de 1 Go dans `right-leg` ne dégrade pas la disponibilité (service sans état disque).
+    chaos-lab/max-duration: 30s
+    chaos-lab/usage: définition déclarative (stop) ; exécution via ChaosCenter (expérience podtato-pod-io-stress-right-leg)
 spec:
   engineState: stop
   chaosServiceAccount: podtato-chaos
   jobCleanUpPolicy: retain
   monitoring: false
+  appinfo:
+    appns: podtato-head
+    applabel: app.kubernetes.io/component=podtato-head-right-leg
+    appkind: deployment
   experiments:
   - name: pod-io-stress
     spec:
       components:
         env:
         - name: TOTAL_CHAOS_DURATION
-          value: '45'
-        - name: FILESYSTEM_UTILIZATION_PERCENTAGE
-          value: '10'
+          value: '30'
+        - name: FILESYSTEM_UTILIZATION_BYTES
+          value: '1'
         - name: NUMBER_OF_WORKERS
           value: '1'
+        - name: PODS_AFFECTED_PERC
+          value: '50'
         - name: TARGET_CONTAINER
           value: podtato-head-right-leg
         - name: CONTAINER_RUNTIME
@@ -38,12 +44,13 @@ spec:
       - name: podtato-entry-sot
         type: httpProbe
         mode: SOT
+        description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
         runProperties:
           probeTimeout: 5s
           interval: 2s
-          retry: 2
-          attempt: 1
-          stopOnFailure: false
+          retry: 3
+          attempt: 3
+          stopOnFailure: true
         httpProbe/inputs:
           url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
           insecureSkipVerify: false
@@ -54,11 +61,12 @@ spec:
       - name: podtato-entry-continuous
         type: httpProbe
         mode: Continuous
+        description: Disponibilité de l'entrée PENDANT l'injection
         runProperties:
           probeTimeout: 5s
-          interval: 3s
+          interval: 5s
           retry: 2
-          attempt: 1
+          attempt: 2
           stopOnFailure: false
         httpProbe/inputs:
           url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
@@ -70,11 +78,12 @@ spec:
       - name: podtato-entry-eot
         type: httpProbe
         mode: EOT
+        description: Récupération de l'entrée sous 120 s APRÈS injection
         runProperties:
           probeTimeout: 5s
-          interval: 3s
-          retry: 10
-          attempt: 1
+          interval: 5s
+          retry: 24
+          attempt: 24
           stopOnFailure: false
         httpProbe/inputs:
           url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
@@ -83,7 +92,20 @@ spec:
             get:
               criteria: ==
               responseCode: '200'
-  appinfo:
-    appns: podtato-head
-    applabel: app.kubernetes.io/component=podtato-head-right-leg
-    appkind: deployment
+      - name: podtato-right-leg-eot
+        type: httpProbe
+        mode: EOT
+        description: Récupération du microservice right-leg (via l'entrée) sous 120 s
+        runProperties:
+          probeTimeout: 5s
+          interval: 5s
+          retry: 24
+          attempt: 24
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/right-leg/right-leg.svg
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'

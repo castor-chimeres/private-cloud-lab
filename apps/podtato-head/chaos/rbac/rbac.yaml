@@ -1,4 +1,4 @@
-# GÉNÉRÉ par tools/gen_podtato_chaos.py : union des permissions déclarées par les fautes utilisées (moindre privilège).
+# GÉNÉRÉ par tools/gen_podtato_chaos.py : union des permissions déclarées par les faults utilisées (moindre privilège, jamais cluster-admin).
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -12,6 +12,8 @@ kind: Role
 metadata:
   name: podtato-chaos
   namespace: litmus
+  labels:
+    app.kubernetes.io/part-of: podtato-head
 rules:
 - apiGroups:
   - ''
@@ -79,6 +81,8 @@ rules:
   verbs:
   - get
   - list
+  - patch
+  - update
 - apiGroups:
   - apps
   resources:
@@ -93,6 +97,8 @@ rules:
   verbs:
   - get
   - list
+  - patch
+  - update
 - apiGroups:
   - apps.openshift.io
   resources:
@@ -165,6 +171,8 @@ kind: RoleBinding
 metadata:
   name: podtato-chaos
   namespace: litmus
+  labels:
+    app.kubernetes.io/part-of: podtato-head
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -179,6 +187,8 @@ kind: Role
 metadata:
   name: podtato-chaos
   namespace: podtato-head
+  labels:
+    app.kubernetes.io/part-of: podtato-head
 rules:
 - apiGroups:
   - ''
@@ -246,6 +256,8 @@ rules:
   verbs:
   - get
   - list
+  - patch
+  - update
 - apiGroups:
   - apps
   resources:
@@ -260,6 +272,8 @@ rules:
   verbs:
   - get
   - list
+  - patch
+  - update
 - apiGroups:
   - apps.openshift.io
   resources:
@@ -332,6 +346,8 @@ kind: RoleBinding
 metadata:
   name: podtato-chaos
   namespace: podtato-head
+  labels:
+    app.kubernetes.io/part-of: podtato-head
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -353,6 +369,8 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: podtato-chaos-node
+  labels:
+    app.kubernetes.io/part-of: podtato-head
 rules:
 - apiGroups:
   - ''
@@ -379,6 +397,7 @@ rules:
   - get
   - list
   - patch
+  - update
 - apiGroups:
   - ''
   resources:
@@ -471,6 +490,8 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
   name: podtato-chaos-node
+  labels:
+    app.kubernetes.io/part-of: podtato-head
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole

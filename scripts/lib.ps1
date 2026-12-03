@@ -226,16 +226,34 @@ function Invoke-GitPush {
         $out = Join-Path $WorkDir 'git-push.out'; $err = Join-Path $WorkDir 'git-push.err'
         $p = Start-Process -FilePath 'git' -ArgumentList @('push','--force',$Url,'HEAD:refs/heads/main') -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
         $null = $p.Handle   # PS 5.1 : sans handle, ExitCode est vide après la sortie
-        $done = $p.WaitForExit($TimeoutSec * 1000)
+        # kubectl port-forward (Windows) ne propage pas la fermeture côté serveur : après un push qui transfère
+        # des objets, le client git reste pendu alors que la référence distante est déjà à jour. On le détecte.
+        $local = (& git rev-parse HEAD).Trim()
+        $deadline = (Get-Date).AddSeconds($TimeoutSec); $done = $false; $landed = $false
+        while (-not $done -and (Get-Date) -lt $deadline) {
+            $done = $p.WaitForExit(3000)
+            if (-not $done) { $landed = ((Get-GitRemoteRef $Url) -eq $local); if ($landed) { break } }
+        }
         if (-not $done) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
         $text = ((Get-Content $out, $err -ErrorAction SilentlyContinue) -join "`n")
+        if ($landed) { $text += "`n(référence distante = $local : push abouti, client git bloqué par le port-forward arrêté)" }
         Add-Content -Path $logFile -Value "`$ git push --force $Url HEAD:refs/heads/main (tentative $i/$Attempts)`n$text" -ErrorAction SilentlyContinue
-        if ($done -and $p.ExitCode -eq 0) { return }
+        if ($landed -or ($done -and $p.ExitCode -eq 0)) { return }
         $why = if ($done) { "code $($p.ExitCode)" } else { "timeout ${TimeoutSec}s" }
         Write-Log "git push $Url : échec ($why), tentative $i/$Attempts ; port-forward relancé." 'WARN'
         Stop-PortForward -Name 'git'
     }
     Stop-Lab "git push $Url : échec après $Attempts tentatives (voir le journal ; 'kubectl -n git-source logs deploy/git-source')."
+}
+
+# SHA de refs/heads/main sur le dépôt distant ('' si injoignable) ; borné à 10 s.
+function Get-GitRemoteRef {
+    param([string]$Url)
+    $o = Join-Path $WorkDir 'git-ls-remote.out'
+    $p = Start-Process -FilePath 'git' -ArgumentList @('ls-remote',$Url,'refs/heads/main') -NoNewWindow -PassThru -RedirectStandardOutput $o -RedirectStandardError "$o.err"
+    if (-not $p.WaitForExit(10000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; return '' }
+    $line = Get-Content $o -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($line) { return ($line -split '\s+')[0] } else { return '' }
 }
 
 function Publish-Source {
@@ -252,6 +270,12 @@ function Publish-Source {
         if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
         New-Item -ItemType Directory -Force -Path $tmp | Out-Null
         Copy-Item -Path (Join-Path $Root 'vendor/chaos-charts/*') -Destination $tmp -Recurse -Force
+        # Même réécriture de registre que apps/litmus/faults (tools/gen_litmus_catalog.py) : une expérience créée
+        # depuis l'UI installe ainsi une définition identique à celle gérée par Argo CD (pas de dérive).
+        Get-ChildItem $tmp -Recurse -File -Include '*.yaml','*.yml' | ForEach-Object {
+            $t = [IO.File]::ReadAllText($_.FullName)
+            if ($t.Contains('litmuschaos.docker.scarf.sh/')) { [IO.File]::WriteAllText($_.FullName, $t.Replace('litmuschaos.docker.scarf.sh/', 'docker.io/')) }
+        }
         Push-Location $tmp
         try {
             $env:GIT_AUTHOR_DATE = '2020-01-01T00:00:00Z'; $env:GIT_COMMITTER_DATE = '2020-01-01T00:00:00Z'

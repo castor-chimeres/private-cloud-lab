@@ -1,0 +1,111 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  namespace: litmus
+  labels:
+    context: podtato-head_disk-fill-right-leg
+    app.kubernetes.io/part-of: podtato-head
+    chaos-lab/experiment: disk-fill-right-leg
+  name: disk-fill-right-leg
+  annotations:
+    chaos-lab/hypothesis: Le remplissage de 256 Mi du stockage éphémère de `right-leg` n'entraîne pas d'éviction (pas de limite ephemeral-storage).
+    chaos-lab/max-duration: 30s
+    chaos-lab/usage: définition déclarative (stop) ; exécution via ChaosCenter (expérience podtato-disk-fill-right-leg)
+spec:
+  engineState: stop
+  chaosServiceAccount: podtato-chaos
+  jobCleanUpPolicy: retain
+  monitoring: false
+  appinfo:
+    appns: podtato-head
+    applabel: app.kubernetes.io/component=podtato-head-right-leg
+    appkind: deployment
+  experiments:
+  - name: disk-fill
+    spec:
+      components:
+        env:
+        - name: TOTAL_CHAOS_DURATION
+          value: '30'
+        - name: EPHEMERAL_STORAGE_MEBIBYTES
+          value: '256'
+        - name: DATA_BLOCK_SIZE
+          value: '256'
+        - name: PODS_AFFECTED_PERC
+          value: '50'
+        - name: TARGET_CONTAINER
+          value: podtato-head-right-leg
+        - name: CONTAINER_RUNTIME
+          value: containerd
+        - name: SOCKET_PATH
+          value: /run/containerd/containerd.sock
+      probe:
+      - name: podtato-entry-sot
+        type: httpProbe
+        mode: SOT
+        description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
+        runProperties:
+          probeTimeout: 5s
+          interval: 2s
+          retry: 3
+          attempt: 3
+          stopOnFailure: true
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-continuous
+        type: httpProbe
+        mode: Continuous
+        description: Disponibilité de l'entrée PENDANT l'injection
+        runProperties:
+          probeTimeout: 5s
+          interval: 5s
+          retry: 2
+          attempt: 2
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-eot
+        type: httpProbe
+        mode: EOT
+        description: Récupération de l'entrée sous 120 s APRÈS injection
+        runProperties:
+          probeTimeout: 5s
+          interval: 5s
+          retry: 24
+          attempt: 24
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-right-leg-eot
+        type: httpProbe
+        mode: EOT
+        description: Récupération du microservice right-leg (via l'entrée) sous 120 s
+        runProperties:
+          probeTimeout: 5s
+          interval: 5s
+          retry: 24
+          attempt: 24
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/right-leg/right-leg.svg
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'

@@ -1,0 +1,73 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  namespace: litmus
+  labels:
+    context: podtato-head_entry-failure
+    app.kubernetes.io/part-of: podtato-head
+    chaos-lab/experiment: entry-failure
+  name: entry-failure
+  annotations:
+    chaos-lab/hypothesis: La perte de tous les pods `entry` rend l'application indisponible pendant l'injection ; elle se rétablit seule sous 120 s.
+    chaos-lab/max-duration: 30s
+    chaos-lab/usage: définition déclarative (stop) ; exécution via ChaosCenter (expérience podtato-entry-failure)
+spec:
+  engineState: stop
+  chaosServiceAccount: podtato-chaos
+  jobCleanUpPolicy: retain
+  monitoring: false
+  appinfo:
+    appns: podtato-head
+    applabel: app.kubernetes.io/component=podtato-head-entry
+    appkind: deployment
+  experiments:
+  - name: pod-delete
+    spec:
+      components:
+        env:
+        - name: TOTAL_CHAOS_DURATION
+          value: '30'
+        - name: CHAOS_INTERVAL
+          value: '10'
+        - name: FORCE
+          value: 'false'
+        - name: PODS_AFFECTED_PERC
+          value: '100'
+        - name: SEQUENCE
+          value: parallel
+      probe:
+      - name: podtato-entry-sot
+        type: httpProbe
+        mode: SOT
+        description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
+        runProperties:
+          probeTimeout: 5s
+          interval: 2s
+          retry: 3
+          attempt: 3
+          stopOnFailure: true
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-eot
+        type: httpProbe
+        mode: EOT
+        description: Récupération de l'entrée sous 120 s APRÈS injection
+        runProperties:
+          probeTimeout: 5s
+          interval: 5s
+          retry: 24
+          attempt: 24
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'

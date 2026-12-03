@@ -1,0 +1,2370 @@
+{
+ "environment": {
+  "runtime": {
+   "CONTAINER_RUNTIME": "containerd",
+   "SOCKET_PATH": "/run/containerd/containerd.sock"
+  },
+  "targetWorker": "chaos-lab-m03",
+  "dnsServiceIP": "10.96.0.10",
+  "topology": "multinode"
+ },
+ "faults": {
+  "used": [
+   "container-kill",
+   "disk-fill",
+   "kubelet-service-kill",
+   "node-cpu-hog",
+   "node-drain",
+   "node-io-stress",
+   "node-memory-hog",
+   "node-taint",
+   "pod-autoscaler",
+   "pod-cpu-hog",
+   "pod-delete",
+   "pod-dns-error",
+   "pod-dns-spoof",
+   "pod-http-latency",
+   "pod-http-modify-body",
+   "pod-http-modify-header",
+   "pod-http-reset-peer",
+   "pod-http-status-code",
+   "pod-io-stress",
+   "pod-memory-hog",
+   "pod-network-corruption",
+   "pod-network-duplication",
+   "pod-network-latency",
+   "pod-network-loss",
+   "pod-network-partition",
+   "pod-network-rate-limit"
+  ],
+  "notApplicable": {
+   "docker-service-kill": "runtime containerd : le service docker n'existe pas dans les nœuds",
+   "node-restart": "nécessite un accès SSH au nœud (clé privée en Secret) : aucun credential dans le labo ; redémarrerait le conteneur-nœud minikube",
+   "node-poweroff": "nécessite un accès SSH ; éteindrait définitivement un conteneur-nœud minikube (non récupérable sans `minikube start`)",
+   "pod-cpu-hog-exec": "exécute md5sum dans le conteneur cible : images Podtato-head sans shell (vérifié : exec sh -> not found)",
+   "pod-memory-hog-exec": "exécute dd dans le conteneur cible : images Podtato-head sans shell"
+  }
+ },
+ "experiments": [
+  {
+   "experiment": "podtato-pod-delete-hat",
+   "kind": "unitaire",
+   "title": "Suppression d'un pod (hat)",
+   "description": "La suppression d'un pod `hat` n'interrompt pas l'entrée ; le pod est recréé et `hat` répond sous 120 s.",
+   "hypothesis": "La suppression d'un pod `hat` n'interrompt pas l'entrée ; le pod est recréé et `hat` répond sous 120 s.",
+   "category": "workloads",
+   "tags": [
+    "podtato-head",
+    "workloads",
+    "pod-delete",
+    "pod",
+    "application"
+   ],
+   "faults": [
+    "pod-delete"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "-",
+   "service-account": "podtato-chaos",
+   "container-runtime": "-",
+   "socket-path": "-",
+   "duration": "30s",
+   "intensity": "suppression gracieuse (FORCE=false)",
+   "interval": "10 s",
+   "affected": "1 pod (50 % des réplicas)",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "faible",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "CHAOS_INTERVAL": "10",
+    "FORCE": "false",
+    "PODS_AFFECTED_PERC": "50",
+    "SEQUENCE": "parallel"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-delete-left-leg",
+   "kind": "unitaire",
+   "title": "Suppression d'un pod (left-leg)",
+   "description": "La suppression d'un pod `left-leg` est absorbée ; `left-leg` répond de nouveau sous 120 s.",
+   "hypothesis": "La suppression d'un pod `left-leg` est absorbée ; `left-leg` répond de nouveau sous 120 s.",
+   "category": "workloads",
+   "tags": [
+    "podtato-head",
+    "workloads",
+    "pod-delete",
+    "pod",
+    "application"
+   ],
+   "faults": [
+    "pod-delete"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-left-leg",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-left-leg",
+   "target-container": "-",
+   "service-account": "podtato-chaos",
+   "container-runtime": "-",
+   "socket-path": "-",
+   "duration": "30s",
+   "intensity": "suppression gracieuse",
+   "interval": "10 s",
+   "affected": "1 pod (50 % des réplicas)",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-left-leg-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "faible",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "CHAOS_INTERVAL": "10",
+    "FORCE": "false",
+    "PODS_AFFECTED_PERC": "50",
+    "SEQUENCE": "parallel"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-delete-multi",
+   "kind": "unitaire",
+   "title": "Suppression de plusieurs pods (tous microservices)",
+   "description": "La suppression simultanée de 25 % des pods Podtato-head (tous composants) laisse l'entrée disponible en profil résilient.",
+   "hypothesis": "La suppression simultanée de 25 % des pods Podtato-head (tous composants) laisse l'entrée disponible en profil résilient.",
+   "category": "workloads",
+   "tags": [
+    "podtato-head",
+    "workloads",
+    "pod-delete",
+    "pod",
+    "application",
+    "multi-pods"
+   ],
+   "faults": [
+    "pod-delete"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployments app.kubernetes.io/name=podtato-head",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/name=podtato-head",
+   "target-container": "-",
+   "service-account": "podtato-chaos",
+   "container-runtime": "-",
+   "socket-path": "-",
+   "duration": "30s",
+   "intensity": "suppression gracieuse",
+   "interval": "15 s",
+   "affected": "25 % des pods Podtato-head (3 pods sur 12 en résilient)",
+   "selection": "aléatoire parmi tous les composants",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot",
+    "podtato-left-arm-eot",
+    "podtato-left-leg-eot",
+    "podtato-right-arm-eot",
+    "podtato-right-leg-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "CHAOS_INTERVAL": "15",
+    "FORCE": "false",
+    "PODS_AFFECTED_PERC": "25",
+    "SEQUENCE": "parallel"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-microservice-failure-right-arm",
+   "kind": "unitaire",
+   "title": "Défaillance d'un microservice (right-arm)",
+   "description": "La perte de TOUS les pods `right-arm` dégrade l'affichage (bras absent) sans rendre l'entrée indisponible ; retour sous 120 s.",
+   "hypothesis": "La perte de TOUS les pods `right-arm` dégrade l'affichage (bras absent) sans rendre l'entrée indisponible ; retour sous 120 s.",
+   "category": "workloads",
+   "tags": [
+    "podtato-head",
+    "workloads",
+    "pod-delete",
+    "microservice",
+    "application"
+   ],
+   "faults": [
+    "pod-delete"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-right-arm",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-right-arm",
+   "target-container": "-",
+   "service-account": "podtato-chaos",
+   "container-runtime": "-",
+   "socket-path": "-",
+   "duration": "30s",
+   "intensity": "tous les réplicas supprimés",
+   "interval": "10 s",
+   "affected": "100 % des pods right-arm",
+   "selection": "tous les pods du microservice",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-right-arm-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "CHAOS_INTERVAL": "10",
+    "FORCE": "false",
+    "PODS_AFFECTED_PERC": "100",
+    "SEQUENCE": "parallel"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-entry-failure",
+   "kind": "unitaire",
+   "title": "Défaillance du point d'entrée (entry)",
+   "description": "La perte de tous les pods `entry` rend l'application indisponible pendant l'injection ; elle se rétablit seule sous 120 s.",
+   "hypothesis": "La perte de tous les pods `entry` rend l'application indisponible pendant l'injection ; elle se rétablit seule sous 120 s.",
+   "category": "workloads",
+   "tags": [
+    "podtato-head",
+    "workloads",
+    "pod-delete",
+    "entry",
+    "application"
+   ],
+   "faults": [
+    "pod-delete"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-entry",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-entry",
+   "target-container": "-",
+   "service-account": "podtato-chaos",
+   "container-runtime": "-",
+   "socket-path": "-",
+   "duration": "30s",
+   "intensity": "tous les réplicas de l'entrée supprimés",
+   "interval": "10 s",
+   "affected": "100 % des pods entry",
+   "selection": "tous les pods du point d'entrée",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-eot"
+   ],
+   "success-criteria": "SOT puis EOT entry == 200 (indisponibilité attendue pendant l'injection : pas de probe continue)",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "CHAOS_INTERVAL": "10",
+    "FORCE": "false",
+    "PODS_AFFECTED_PERC": "100",
+    "SEQUENCE": "parallel"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-container-kill-hat",
+   "kind": "unitaire",
+   "title": "Arrêt d'un conteneur (hat)",
+   "description": "Le kill (SIGKILL) du conteneur `hat` est absorbé par le redémarrage kubelet ; `hat` répond sous 120 s.",
+   "hypothesis": "Le kill (SIGKILL) du conteneur `hat` est absorbé par le redémarrage kubelet ; `hat` répond sous 120 s.",
+   "category": "workloads",
+   "tags": [
+    "podtato-head",
+    "workloads",
+    "container-kill",
+    "conteneur",
+    "application"
+   ],
+   "faults": [
+    "container-kill"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "podtato-head-hat",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "30s",
+   "intensity": "SIGKILL",
+   "interval": "10 s",
+   "affected": "1 conteneur",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "CHAOS_INTERVAL": "10",
+    "SIGNAL": "SIGKILL",
+    "PODS_AFFECTED_PERC": "50",
+    "TARGET_CONTAINER": "podtato-head-hat",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-cpu-hog-hat",
+   "kind": "unitaire",
+   "title": "Saturation CPU (hat)",
+   "description": "Une saturation CPU du conteneur `hat` (bornée par sa limite de 200m en résilient) n'interrompt pas l'entrée.",
+   "hypothesis": "Une saturation CPU du conteneur `hat` (bornée par sa limite de 200m en résilient) n'interrompt pas l'entrée.",
+   "category": "workloads",
+   "tags": [
+    "podtato-head",
+    "workloads",
+    "pod-cpu-hog",
+    "cpu",
+    "stress"
+   ],
+   "faults": [
+    "pod-cpu-hog"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "podtato-head-hat",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "60s",
+   "intensity": "1 cœur à 100 % (borné par limits.cpu=200m en résilient)",
+   "interval": "-",
+   "affected": "1 conteneur",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "CPU_CORES": "1",
+    "CPU_LOAD": "100",
+    "PODS_AFFECTED_PERC": "50",
+    "TARGET_CONTAINER": "podtato-head-hat",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-memory-hog-left-arm",
+   "kind": "unitaire",
+   "title": "Saturation mémoire (left-arm)",
+   "description": "Une consommation de 64 Mi (50 % de la limite 128Mi) dans `left-arm` n'entraîne ni OOMKill ni indisponibilité.",
+   "hypothesis": "Une consommation de 64 Mi (50 % de la limite 128Mi) dans `left-arm` n'entraîne ni OOMKill ni indisponibilité.",
+   "category": "workloads",
+   "tags": [
+    "podtato-head",
+    "workloads",
+    "pod-memory-hog",
+    "memoire",
+    "stress"
+   ],
+   "faults": [
+    "pod-memory-hog"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-left-arm",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-left-arm",
+   "target-container": "podtato-head-left-arm",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "60s",
+   "intensity": "64 Mi (50 % de limits.memory=128Mi)",
+   "interval": "-",
+   "affected": "1 conteneur",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-left-arm-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "MEMORY_CONSUMPTION": "64",
+    "NUMBER_OF_WORKERS": "1",
+    "PODS_AFFECTED_PERC": "50",
+    "TARGET_CONTAINER": "podtato-head-left-arm",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-io-stress-right-leg",
+   "kind": "unitaire",
+   "title": "Stress IO (right-leg)",
+   "description": "Un stress d'écriture de 1 Go dans `right-leg` ne dégrade pas la disponibilité (service sans état disque).",
+   "hypothesis": "Un stress d'écriture de 1 Go dans `right-leg` ne dégrade pas la disponibilité (service sans état disque).",
+   "category": "workloads",
+   "tags": [
+    "podtato-head",
+    "workloads",
+    "pod-io-stress",
+    "io",
+    "stress"
+   ],
+   "faults": [
+    "pod-io-stress"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-right-leg",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-right-leg",
+   "target-container": "podtato-head-right-leg",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "30s",
+   "intensity": "1 Go écrit, 1 worker stress-ng",
+   "interval": "-",
+   "affected": "1 conteneur",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-right-leg-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "FILESYSTEM_UTILIZATION_BYTES": "1",
+    "NUMBER_OF_WORKERS": "1",
+    "PODS_AFFECTED_PERC": "50",
+    "TARGET_CONTAINER": "podtato-head-right-leg",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-disk-fill-right-leg",
+   "kind": "unitaire",
+   "title": "Remplissage disque éphémère (right-leg)",
+   "description": "Le remplissage de 256 Mi du stockage éphémère de `right-leg` n'entraîne pas d'éviction (pas de limite ephemeral-storage).",
+   "hypothesis": "Le remplissage de 256 Mi du stockage éphémère de `right-leg` n'entraîne pas d'éviction (pas de limite ephemeral-storage).",
+   "category": "workloads",
+   "tags": [
+    "podtato-head",
+    "workloads",
+    "disk-fill",
+    "disque",
+    "stockage"
+   ],
+   "faults": [
+    "disk-fill"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-right-leg",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-right-leg",
+   "target-container": "podtato-head-right-leg",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "30s",
+   "intensity": "256 Mi écrits dans le stockage éphémère",
+   "interval": "-",
+   "affected": "1 conteneur",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-right-leg-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "fichier de remplissage supprimé par le helper en fin d'injection ; éviction éventuelle -> pod recréé",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "EPHEMERAL_STORAGE_MEBIBYTES": "256",
+    "DATA_BLOCK_SIZE": "256",
+    "PODS_AFFECTED_PERC": "50",
+    "TARGET_CONTAINER": "podtato-head-right-leg",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-autoscaler-hat",
+   "kind": "unitaire",
+   "title": "Montée en charge des réplicas (hat)",
+   "description": "Le cluster sait planifier 4 réplicas de `hat` ; Argo CD (selfHeal) ramène ensuite spec.replicas à la valeur Git.",
+   "hypothesis": "Le cluster sait planifier 4 réplicas de `hat` ; Argo CD (selfHeal) ramène ensuite spec.replicas à la valeur Git.",
+   "category": "workloads",
+   "tags": [
+    "podtato-head",
+    "workloads",
+    "pod-autoscaler",
+    "capacite",
+    "gitops"
+   ],
+   "faults": [
+    "pod-autoscaler"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "-",
+   "service-account": "podtato-chaos",
+   "container-runtime": "-",
+   "socket-path": "-",
+   "duration": "30s",
+   "intensity": "4 réplicas demandés",
+   "interval": "-",
+   "affected": "Deployment hat",
+   "selection": "Deployment ciblé par label",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "la fault restaure le nombre de réplicas ; Argo CD réconcilie la valeur Git",
+   "risk": "faible",
+   "prerequisites": [
+    "Argo CD selfHeal réconcilie spec.replicas (valeur Git) : le verdict peut être Fail si la réconciliation précède la vérification"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "REPLICA_COUNT": "4"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-network-latency-hat",
+   "kind": "unitaire",
+   "title": "Latence réseau (hat)",
+   "description": "Une latence de 200 ms sur `hat` ralentit l'affichage sans rendre l'entrée indisponible.",
+   "hypothesis": "Une latence de 200 ms sur `hat` ralentit l'affichage sans rendre l'entrée indisponible.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-network-latency",
+    "latence",
+    "tc"
+   ],
+   "faults": [
+    "pod-network-latency"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "podtato-head-hat",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "60s",
+   "intensity": "200 ms, gigue 0",
+   "interval": "-",
+   "affected": "1 pod",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "NETWORK_LATENCY": "200",
+    "JITTER": "0",
+    "PODS_AFFECTED_PERC": "50",
+    "NETWORK_INTERFACE": "eth0",
+    "TARGET_CONTAINER": "podtato-head-hat",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-network-loss-hat",
+   "kind": "unitaire",
+   "title": "Perte de paquets (hat)",
+   "description": "10 % de perte de paquets sur `hat` sont absorbés par les retransmissions TCP.",
+   "hypothesis": "10 % de perte de paquets sur `hat` sont absorbés par les retransmissions TCP.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-network-loss",
+    "perte",
+    "tc"
+   ],
+   "faults": [
+    "pod-network-loss"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "podtato-head-hat",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "60s",
+   "intensity": "10 % de perte",
+   "interval": "-",
+   "affected": "1 pod",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "NETWORK_PACKET_LOSS_PERCENTAGE": "10",
+    "PODS_AFFECTED_PERC": "50",
+    "NETWORK_INTERFACE": "eth0",
+    "TARGET_CONTAINER": "podtato-head-hat",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-network-duplication-hat",
+   "kind": "unitaire",
+   "title": "Duplication de paquets (hat)",
+   "description": "10 % de paquets dupliqués vers `hat` n'ont pas d'impact fonctionnel.",
+   "hypothesis": "10 % de paquets dupliqués vers `hat` n'ont pas d'impact fonctionnel.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-network-duplication",
+    "duplication",
+    "tc"
+   ],
+   "faults": [
+    "pod-network-duplication"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "podtato-head-hat",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "60s",
+   "intensity": "10 % de duplication",
+   "interval": "-",
+   "affected": "1 pod",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "faible",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "NETWORK_PACKET_DUPLICATION_PERCENTAGE": "10",
+    "PODS_AFFECTED_PERC": "50",
+    "NETWORK_INTERFACE": "eth0",
+    "TARGET_CONTAINER": "podtato-head-hat",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-network-corruption-hat",
+   "kind": "unitaire",
+   "title": "Corruption de paquets (hat)",
+   "description": "5 % de paquets corrompus vers `hat` sont absorbés par les sommes de contrôle et retransmissions TCP.",
+   "hypothesis": "5 % de paquets corrompus vers `hat` sont absorbés par les sommes de contrôle et retransmissions TCP.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-network-corruption",
+    "corruption",
+    "tc"
+   ],
+   "faults": [
+    "pod-network-corruption"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "podtato-head-hat",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "60s",
+   "intensity": "5 % de corruption",
+   "interval": "-",
+   "affected": "1 pod",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "NETWORK_PACKET_CORRUPTION_PERCENTAGE": "5",
+    "PODS_AFFECTED_PERC": "50",
+    "NETWORK_INTERFACE": "eth0",
+    "TARGET_CONTAINER": "podtato-head-hat",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-network-rate-limit-hat",
+   "kind": "unitaire",
+   "title": "Limitation de bande passante (hat)",
+   "description": "Un débit limité à 1 mbit/s sur `hat` ralentit le chargement de l'image sans erreur.",
+   "hypothesis": "Un débit limité à 1 mbit/s sur `hat` ralentit le chargement de l'image sans erreur.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-network-rate-limit",
+    "debit",
+    "tc"
+   ],
+   "faults": [
+    "pod-network-rate-limit"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "podtato-head-hat",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "60s",
+   "intensity": "1 mbit/s (burst 32kb, file 2mb)",
+   "interval": "-",
+   "affected": "1 pod",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "faible",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "NETWORK_BANDWIDTH": "1mbit",
+    "BURST": "32kb",
+    "LIMIT": "2mb",
+    "PODS_AFFECTED_PERC": "50",
+    "NETWORK_INTERFACE": "eth0",
+    "TARGET_CONTAINER": "podtato-head-hat",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-network-partition-hat",
+   "kind": "unitaire",
+   "title": "Isolation réseau (hat)",
+   "description": "L'isolation réseau de `hat` (NetworkPolicy temporaire, appliquée par Calico) rend le chapeau indisponible ; il revient sous 120 s après levée.",
+   "hypothesis": "L'isolation réseau de `hat` (NetworkPolicy temporaire, appliquée par Calico) rend le chapeau indisponible ; il revient sous 120 s après levée.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-network-partition",
+    "isolation",
+    "networkpolicy"
+   ],
+   "faults": [
+    "pod-network-partition"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/name=podtato-head",
+   "target-container": "-",
+   "service-account": "podtato-chaos",
+   "container-runtime": "-",
+   "socket-path": "-",
+   "duration": "30s",
+   "intensity": "tout le trafic entrant/sortant de hat bloqué",
+   "interval": "-",
+   "affected": "tous les pods hat",
+   "selection": "pods hat (POD_SELECTOR)",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "NetworkPolicy temporaire supprimée en fin d'injection",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "POLICY_TYPES": "all",
+    "POD_SELECTOR": "{'app.kubernetes.io/component':'podtato-head-hat'}",
+    "NAMESPACE_SELECTOR": "{'kubernetes.io/metadata.name':'podtato-head'}"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-dns-error-entry",
+   "kind": "unitaire",
+   "title": "Erreur DNS (entry -> hat)",
+   "description": "Les échecs de résolution de `podtato-head-hat` côté entrée font disparaître le chapeau ; tout revient sous 120 s.",
+   "hypothesis": "Les échecs de résolution de `podtato-head-hat` côté entrée font disparaître le chapeau ; tout revient sous 120 s.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-dns-error",
+    "dns"
+   ],
+   "faults": [
+    "pod-dns-error"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-entry",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-entry",
+   "target-container": "podtato-head-entry",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "30s",
+   "intensity": "NXDOMAIN pour podtato-head-hat",
+   "interval": "-",
+   "affected": "1 pod entry",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "TARGET_HOSTNAMES": "[\"podtato-head-hat\"]",
+    "MATCH_SCHEME": "substring",
+    "PODS_AFFECTED_PERC": "50",
+    "TARGET_CONTAINER": "podtato-head-entry",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-dns-spoof-entry",
+   "kind": "unitaire",
+   "title": "Usurpation DNS (entry : hat -> right-arm)",
+   "description": "Résoudre `hat` vers `right-arm` côté entrée produit un affichage incorrect, pas une indisponibilité de l'entrée.",
+   "hypothesis": "Résoudre `hat` vers `right-arm` côté entrée produit un affichage incorrect, pas une indisponibilité de l'entrée.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-dns-spoof",
+    "dns"
+   ],
+   "faults": [
+    "pod-dns-spoof"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-entry",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-entry",
+   "target-container": "podtato-head-entry",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "30s",
+   "intensity": "podtato-head-hat -> podtato-head-right-arm",
+   "interval": "-",
+   "affected": "1 pod entry",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "SPOOF_MAP": "{\"podtato-head-hat\": \"podtato-head-right-arm\"}",
+    "PODS_AFFECTED_PERC": "50",
+    "TARGET_CONTAINER": "podtato-head-entry",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-dns-latency-entry",
+   "kind": "unitaire",
+   "title": "Latence DNS (entry)",
+   "description": "200 ms de latence vers le DNS du cluster ralentissent les appels de l'entrée vers les microservices, sans erreur.",
+   "hypothesis": "200 ms de latence vers le DNS du cluster ralentissent les appels de l'entrée vers les microservices, sans erreur.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-network-latency",
+    "dns",
+    "latence",
+    "tc"
+   ],
+   "faults": [
+    "pod-network-latency"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-entry",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-entry",
+   "target-container": "podtato-head-entry",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "30s",
+   "intensity": "200 ms vers 10.96.0.10 (kube-dns) uniquement",
+   "interval": "-",
+   "affected": "1 pod entry",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot",
+    "podtato-left-arm-eot",
+    "podtato-left-leg-eot",
+    "podtato-right-arm-eot",
+    "podtato-right-leg-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "pas de fault native de latence DNS en 3.30.0 : latence tc ciblée sur l'IP du service DNS"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "NETWORK_LATENCY": "200",
+    "JITTER": "0",
+    "DESTINATION_IPS": "10.96.0.10",
+    "PODS_AFFECTED_PERC": "50",
+    "NETWORK_INTERFACE": "eth0",
+    "TARGET_CONTAINER": "podtato-head-entry",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-inter-service-latency-entry-hat",
+   "kind": "unitaire",
+   "title": "Dégradation entre microservices (entry -> hat)",
+   "description": "200 ms de latence sur le seul flux entry -> hat ralentissent uniquement le chapeau.",
+   "hypothesis": "200 ms de latence sur le seul flux entry -> hat ralentissent uniquement le chapeau.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-network-latency",
+    "latence",
+    "inter-services",
+    "tc"
+   ],
+   "faults": [
+    "pod-network-latency"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-entry",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-entry",
+   "target-container": "podtato-head-entry",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "60s",
+   "intensity": "200 ms sur le flux entry -> hat",
+   "interval": "-",
+   "affected": "1 pod entry",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "NETWORK_LATENCY": "200",
+    "JITTER": "0",
+    "DESTINATION_HOSTS": "podtato-head-hat.podtato-head.svc.cluster.local",
+    "PODS_AFFECTED_PERC": "50",
+    "NETWORK_INTERFACE": "eth0",
+    "TARGET_CONTAINER": "podtato-head-entry",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-http-latency-hat",
+   "kind": "unitaire",
+   "title": "Latence HTTP (hat)",
+   "description": "200 ms de latence HTTP ajoutée par `hat` ralentissent l'affichage sans erreur.",
+   "hypothesis": "200 ms de latence HTTP ajoutée par `hat` ralentissent l'affichage sans erreur.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-http-latency",
+    "http",
+    "latence",
+    "toxiproxy"
+   ],
+   "faults": [
+    "pod-http-latency"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "podtato-head-hat",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "60s",
+   "intensity": "+200 ms par réponse HTTP",
+   "interval": "-",
+   "affected": "1 pod",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "faible",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "LATENCY": "200",
+    "TARGET_SERVICE_PORT": "9000",
+    "PROXY_PORT": "20000",
+    "TOXICITY": "100",
+    "PODS_AFFECTED_PERC": "50",
+    "NETWORK_INTERFACE": "eth0",
+    "TARGET_CONTAINER": "podtato-head-hat",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-http-status-code-hat",
+   "kind": "unitaire",
+   "title": "Erreurs HTTP 500 (hat)",
+   "description": "Des réponses 500 de `hat` font disparaître le chapeau sans rendre l'entrée indisponible.",
+   "hypothesis": "Des réponses 500 de `hat` font disparaître le chapeau sans rendre l'entrée indisponible.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-http-status-code",
+    "http",
+    "erreurs",
+    "toxiproxy"
+   ],
+   "faults": [
+    "pod-http-status-code"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "podtato-head-hat",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "30s",
+   "intensity": "100 % des réponses en 500",
+   "interval": "-",
+   "affected": "1 pod",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "STATUS_CODE": "500",
+    "MODIFY_RESPONSE_BODY": "true",
+    "CONTENT_TYPE": "text/plain",
+    "TARGET_SERVICE_PORT": "9000",
+    "PROXY_PORT": "20000",
+    "TOXICITY": "100",
+    "PODS_AFFECTED_PERC": "50",
+    "NETWORK_INTERFACE": "eth0",
+    "TARGET_CONTAINER": "podtato-head-hat",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-http-modify-header-hat",
+   "kind": "unitaire",
+   "title": "Modification d'en-têtes HTTP (hat)",
+   "description": "L'ajout d'un en-tête de réponse par `hat` est transparent pour l'utilisateur.",
+   "hypothesis": "L'ajout d'un en-tête de réponse par `hat` est transparent pour l'utilisateur.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-http-modify-header",
+    "http",
+    "toxiproxy"
+   ],
+   "faults": [
+    "pod-http-modify-header"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "podtato-head-hat",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "30s",
+   "intensity": "en-tête X-Chaos-Lab ajouté aux réponses",
+   "interval": "-",
+   "affected": "1 pod",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "faible",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "HEADERS_MAP": "{\"X-Chaos-Lab\": \"injected\"}",
+    "HEADER_MODE": "response",
+    "TARGET_SERVICE_PORT": "9000",
+    "PROXY_PORT": "20000",
+    "TOXICITY": "100",
+    "PODS_AFFECTED_PERC": "50",
+    "NETWORK_INTERFACE": "eth0",
+    "TARGET_CONTAINER": "podtato-head-hat",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-http-modify-body-hat",
+   "kind": "unitaire",
+   "title": "Modification du corps HTTP (hat)",
+   "description": "Un corps de réponse altéré par `hat` (SVG vide) dégrade l'affichage sans erreur de l'entrée.",
+   "hypothesis": "Un corps de réponse altéré par `hat` (SVG vide) dégrade l'affichage sans erreur de l'entrée.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-http-modify-body",
+    "http",
+    "toxiproxy"
+   ],
+   "faults": [
+    "pod-http-modify-body"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "podtato-head-hat",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "30s",
+   "intensity": "corps remplacé par un SVG vide",
+   "interval": "-",
+   "affected": "1 pod",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "faible",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "RESPONSE_BODY": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+    "CONTENT_TYPE": "image/svg+xml",
+    "TARGET_SERVICE_PORT": "9000",
+    "PROXY_PORT": "20000",
+    "TOXICITY": "100",
+    "PODS_AFFECTED_PERC": "50",
+    "NETWORK_INTERFACE": "eth0",
+    "TARGET_CONTAINER": "podtato-head-hat",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-pod-http-reset-peer-hat",
+   "kind": "unitaire",
+   "title": "Réinitialisation des connexions HTTP (hat)",
+   "description": "Des connexions TCP réinitialisées par `hat` font disparaître le chapeau ; tout revient sous 120 s.",
+   "hypothesis": "Des connexions TCP réinitialisées par `hat` font disparaître le chapeau ; tout revient sous 120 s.",
+   "category": "network",
+   "tags": [
+    "podtato-head",
+    "network",
+    "pod-http-reset-peer",
+    "http",
+    "toxiproxy"
+   ],
+   "faults": [
+    "pod-http-reset-peer"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "podtato-head-hat",
+   "service-account": "podtato-chaos",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "duration": "30s",
+   "intensity": "RST immédiat sur 100 % des connexions",
+   "interval": "-",
+   "affected": "1 pod",
+   "selection": "aléatoire parmi les pods sélectionnés",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "moyen",
+   "prerequisites": [
+    "aucun"
+   ],
+   "max-duration": "330s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "30",
+    "RESET_TIMEOUT": "0",
+    "TARGET_SERVICE_PORT": "9000",
+    "PROXY_PORT": "20000",
+    "TOXICITY": "100",
+    "PODS_AFFECTED_PERC": "50",
+    "NETWORK_INTERFACE": "eth0",
+    "TARGET_CONTAINER": "podtato-head-hat",
+    "CONTAINER_RUNTIME": "containerd",
+    "SOCKET_PATH": "/run/containerd/containerd.sock"
+   },
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-node-drain-worker",
+   "kind": "unitaire",
+   "title": "Drain d'un worker (chaos-lab-m03)",
+   "description": "Le drain de chaos-lab-m03 reprogramme les pods ailleurs ; l'entrée reste disponible en profil résilient.",
+   "hypothesis": "Le drain de chaos-lab-m03 reprogramme les pods ailleurs ; l'entrée reste disponible en profil résilient.",
+   "category": "infrastructure",
+   "tags": [
+    "podtato-head",
+    "infrastructure",
+    "node-drain",
+    "noeud",
+    "drain"
+   ],
+   "faults": [
+    "node-drain"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "",
+   "target-workload": "node/chaos-lab-m03",
+   "target-kind": "node",
+   "target-selector": "kubernetes.io/hostname=chaos-lab-m03",
+   "target-container": "-",
+   "service-account": "podtato-chaos-node",
+   "container-runtime": "-",
+   "socket-path": "-",
+   "duration": "60s",
+   "intensity": "cordon + éviction de tous les pods",
+   "interval": "-",
+   "affected": "1 nœud (chaos-lab-m03)",
+   "selection": "nœud nommé",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "uncordon en fin d'injection (ou `lab.ps1 abort`)",
+   "risk": "élevé",
+   "prerequisites": [
+    "topologie multi-nœuds : cible = worker chaos-lab-m03 (jamais le control-plane)",
+    "confirmation explicite : paramètre de workflow confirmNodeChaos=yes (AGENTS.md)",
+    "les pods de TOUS les namespaces présents sur le nœud sont exposés (y compris plateforme)"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "TARGET_NODE": "chaos-lab-m03"
+   },
+   "requires-confirmation": true
+  },
+  {
+   "experiment": "podtato-node-taint-worker",
+   "kind": "unitaire",
+   "title": "Indisponibilité d'un worker par taint NoExecute (chaos-lab-m03)",
+   "description": "Un taint NoExecute sur chaos-lab-m03 évince ses pods ; l'application reste disponible sur les autres nœuds.",
+   "hypothesis": "Un taint NoExecute sur chaos-lab-m03 évince ses pods ; l'application reste disponible sur les autres nœuds.",
+   "category": "infrastructure",
+   "tags": [
+    "podtato-head",
+    "infrastructure",
+    "node-taint",
+    "noeud",
+    "indisponibilite"
+   ],
+   "faults": [
+    "node-taint"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "",
+   "target-workload": "node/chaos-lab-m03",
+   "target-kind": "node",
+   "target-selector": "kubernetes.io/hostname=chaos-lab-m03",
+   "target-container": "-",
+   "service-account": "podtato-chaos-node",
+   "container-runtime": "-",
+   "socket-path": "-",
+   "duration": "60s",
+   "intensity": "taint NoExecute",
+   "interval": "-",
+   "affected": "1 nœud (chaos-lab-m03)",
+   "selection": "nœud nommé",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "taint retiré en fin d'injection",
+   "risk": "élevé",
+   "prerequisites": [
+    "topologie multi-nœuds : cible = worker chaos-lab-m03 (jamais le control-plane)",
+    "confirmation explicite : paramètre de workflow confirmNodeChaos=yes (AGENTS.md)",
+    "les pods de TOUS les namespaces présents sur le nœud sont exposés (y compris plateforme)"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "TARGET_NODE": "chaos-lab-m03",
+    "TAINTS": "chaos-lab/unavailable=true:NoExecute"
+   },
+   "requires-confirmation": true
+  },
+  {
+   "experiment": "podtato-kubelet-service-kill-worker",
+   "kind": "unitaire",
+   "title": "Arrêt du kubelet d'un worker (chaos-lab-m03)",
+   "description": "L'arrêt du kubelet de chaos-lab-m03 rend le nœud NotReady ; l'application reste disponible et le nœud revient Ready.",
+   "hypothesis": "L'arrêt du kubelet de chaos-lab-m03 rend le nœud NotReady ; l'application reste disponible et le nœud revient Ready.",
+   "category": "infrastructure",
+   "tags": [
+    "podtato-head",
+    "infrastructure",
+    "kubelet-service-kill",
+    "noeud",
+    "indisponibilite",
+    "kubelet"
+   ],
+   "faults": [
+    "kubelet-service-kill"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "",
+   "target-workload": "node/chaos-lab-m03",
+   "target-kind": "node",
+   "target-selector": "kubernetes.io/hostname=chaos-lab-m03",
+   "target-container": "-",
+   "service-account": "podtato-chaos-node",
+   "container-runtime": "-",
+   "socket-path": "-",
+   "duration": "60s",
+   "intensity": "systemctl stop kubelet (helper privilégié)",
+   "interval": "-",
+   "affected": "1 nœud (chaos-lab-m03)",
+   "selection": "nœud nommé",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "kubelet redémarré par le helper en fin d'injection",
+   "risk": "élevé",
+   "prerequisites": [
+    "topologie multi-nœuds : cible = worker chaos-lab-m03 (jamais le control-plane)",
+    "confirmation explicite : paramètre de workflow confirmNodeChaos=yes (AGENTS.md)",
+    "les pods de TOUS les namespaces présents sur le nœud sont exposés (y compris plateforme)",
+    "nœud minikube = conteneur Docker avec systemd : helper privilégié + hostPID"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "TARGET_NODE": "chaos-lab-m03"
+   },
+   "requires-confirmation": true
+  },
+  {
+   "experiment": "podtato-node-cpu-hog-worker",
+   "kind": "unitaire",
+   "title": "Saturation CPU d'un worker (chaos-lab-m03)",
+   "description": "2 cœurs saturés sur chaos-lab-m03 n'interrompent pas l'application.",
+   "hypothesis": "2 cœurs saturés sur chaos-lab-m03 n'interrompent pas l'application.",
+   "category": "infrastructure",
+   "tags": [
+    "podtato-head",
+    "infrastructure",
+    "node-cpu-hog",
+    "noeud",
+    "cpu"
+   ],
+   "faults": [
+    "node-cpu-hog"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "",
+   "target-workload": "node/chaos-lab-m03",
+   "target-kind": "node",
+   "target-selector": "kubernetes.io/hostname=chaos-lab-m03",
+   "target-container": "-",
+   "service-account": "podtato-chaos-node",
+   "container-runtime": "-",
+   "socket-path": "-",
+   "duration": "60s",
+   "intensity": "2 cœurs à 100 %",
+   "interval": "-",
+   "affected": "1 nœud (chaos-lab-m03)",
+   "selection": "nœud nommé",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "élevé",
+   "prerequisites": [
+    "topologie multi-nœuds : cible = worker chaos-lab-m03 (jamais le control-plane)",
+    "confirmation explicite : paramètre de workflow confirmNodeChaos=yes (AGENTS.md)",
+    "les pods de TOUS les namespaces présents sur le nœud sont exposés (y compris plateforme)"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "TARGET_NODES": "chaos-lab-m03",
+    "NODE_CPU_CORE": "2",
+    "CPU_LOAD": "100"
+   },
+   "requires-confirmation": true
+  },
+  {
+   "experiment": "podtato-node-memory-hog-worker",
+   "kind": "unitaire",
+   "title": "Saturation mémoire d'un worker (chaos-lab-m03)",
+   "description": "2 Gi consommés sur chaos-lab-m03 n'interrompent pas l'application.",
+   "hypothesis": "2 Gi consommés sur chaos-lab-m03 n'interrompent pas l'application.",
+   "category": "infrastructure",
+   "tags": [
+    "podtato-head",
+    "infrastructure",
+    "node-memory-hog",
+    "noeud",
+    "memoire"
+   ],
+   "faults": [
+    "node-memory-hog"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "",
+   "target-workload": "node/chaos-lab-m03",
+   "target-kind": "node",
+   "target-selector": "kubernetes.io/hostname=chaos-lab-m03",
+   "target-container": "-",
+   "service-account": "podtato-chaos-node",
+   "container-runtime": "-",
+   "socket-path": "-",
+   "duration": "60s",
+   "intensity": "2048 Mi",
+   "interval": "-",
+   "affected": "1 nœud (chaos-lab-m03)",
+   "selection": "nœud nommé",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "revert de la fault par le runner/helper ; engines du workflow supprimés (onExit) ; jobCleanUpPolicy=delete",
+   "risk": "élevé",
+   "prerequisites": [
+    "topologie multi-nœuds : cible = worker chaos-lab-m03 (jamais le control-plane)",
+    "confirmation explicite : paramètre de workflow confirmNodeChaos=yes (AGENTS.md)",
+    "les pods de TOUS les namespaces présents sur le nœud sont exposés (y compris plateforme)"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "TARGET_NODES": "chaos-lab-m03",
+    "MEMORY_CONSUMPTION_MEBIBYTES": "2048",
+    "NUMBER_OF_WORKERS": "1"
+   },
+   "requires-confirmation": true
+  },
+  {
+   "experiment": "podtato-node-io-stress-worker",
+   "kind": "unitaire",
+   "title": "Pression disque d'un worker (chaos-lab-m03)",
+   "description": "Un stress d'écriture de 2 Go sur chaos-lab-m03 n'interrompt pas l'application.",
+   "hypothesis": "Un stress d'écriture de 2 Go sur chaos-lab-m03 n'interrompt pas l'application.",
+   "category": "infrastructure",
+   "tags": [
+    "podtato-head",
+    "infrastructure",
+    "node-io-stress",
+    "noeud",
+    "disque",
+    "io"
+   ],
+   "faults": [
+    "node-io-stress"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "",
+   "target-workload": "node/chaos-lab-m03",
+   "target-kind": "node",
+   "target-selector": "kubernetes.io/hostname=chaos-lab-m03",
+   "target-container": "-",
+   "service-account": "podtato-chaos-node",
+   "container-runtime": "-",
+   "socket-path": "-",
+   "duration": "60s",
+   "intensity": "2 Go écrits, 1 worker",
+   "interval": "-",
+   "affected": "1 nœud (chaos-lab-m03)",
+   "selection": "nœud nommé",
+   "probes": [
+    "podtato-entry-sot",
+    "podtato-entry-continuous",
+    "podtato-entry-eot"
+   ],
+   "success-criteria": "toutes les probes Pass : SOT entry == 200, entry == 200 pendant l'injection, EOT (entry et microservice ciblé) == 200 sous 120 s",
+   "stop-conditions": "SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`",
+   "cleanup": "fichiers temporaires supprimés en fin d'injection",
+   "risk": "élevé",
+   "prerequisites": [
+    "topologie multi-nœuds : cible = worker chaos-lab-m03 (jamais le control-plane)",
+    "confirmation explicite : paramètre de workflow confirmNodeChaos=yes (AGENTS.md)",
+    "les pods de TOUS les namespaces présents sur le nœud sont exposés (y compris plateforme)"
+   ],
+   "max-duration": "360s",
+   "env": {
+    "TOTAL_CHAOS_DURATION": "60",
+    "TARGET_NODES": "chaos-lab-m03",
+    "FILESYSTEM_UTILIZATION_BYTES": "2",
+    "NUMBER_OF_WORKERS": "1",
+    "CPU": "1",
+    "VM_WORKERS": "1"
+   },
+   "requires-confirmation": true
+  },
+  {
+   "experiment": "podtato-chain-delete-then-cpu",
+   "kind": "composé",
+   "title": "Enchaînement suppression de pod puis saturation CPU (hat)",
+   "description": "Deux fautes successives sur `hat` ne cumulent pas leurs effets : `hat` récupère entre les deux.",
+   "hypothesis": "Deux fautes successives sur `hat` ne cumulent pas leurs effets : `hat` récupère entre les deux.",
+   "category": "composed",
+   "tags": [
+    "podtato-head",
+    "composed",
+    "enchainement"
+   ],
+   "faults": [
+    "pod-cpu-hog",
+    "pod-delete"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "-, podtato-head-hat",
+   "service-account": "argo-chaos (workflow) ; podtato-chaos (faults)",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "steps": [
+    "pod-delete-hat",
+    "pod-cpu-hog-hat"
+   ],
+   "duration": "90s d'injection cumulée",
+   "intensity": "voir chaque étape (valeurs des expériences unitaires)",
+   "interval": "étapes successives",
+   "affected": "voir chaque étape",
+   "selection": "voir chaque étape",
+   "probes": [
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-entry-sot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "probes de chaque étape Pass",
+   "stop-conditions": "échec d'une étape -> arrêt du workflow (les étapes suivantes ne s'exécutent pas) ; activeDeadlineSeconds ; Stop ChaosCenter / `lab.ps1 abort`",
+   "cleanup": "revert par chaque fault ; engines du contexte supprimés (onExit cleanup-chaos-resources)",
+   "risk": "moyen",
+   "prerequisites": [
+    "profil résilient recommandé"
+   ],
+   "max-duration": "570s",
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-sequential-microservice-deletion",
+   "kind": "composé",
+   "title": "Suppression successive de plusieurs microservices",
+   "description": "La perte successive de `hat`, `left-leg` puis de tout `right-arm` est récupérée étape par étape.",
+   "hypothesis": "La perte successive de `hat`, `left-leg` puis de tout `right-arm` est récupérée étape par étape.",
+   "category": "composed",
+   "tags": [
+    "podtato-head",
+    "composed",
+    "sequentiel"
+   ],
+   "faults": [
+    "pod-delete"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat, deployment/podtato-head-left-leg, deployment/podtato-head-right-arm",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat; app.kubernetes.io/component=podtato-head-left-leg; app.kubernetes.io/component=podtato-head-right-arm",
+   "target-container": "-",
+   "service-account": "argo-chaos (workflow) ; podtato-chaos (faults)",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "steps": [
+    "pod-delete-hat",
+    "pod-delete-left-leg",
+    "microservice-failure-right-arm"
+   ],
+   "duration": "90s d'injection cumulée",
+   "intensity": "voir chaque étape (valeurs des expériences unitaires)",
+   "interval": "étapes successives",
+   "affected": "voir chaque étape",
+   "selection": "voir chaque étape",
+   "probes": [
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-entry-sot",
+    "podtato-hat-eot",
+    "podtato-left-leg-eot",
+    "podtato-right-arm-eot"
+   ],
+   "success-criteria": "probes de chaque étape Pass",
+   "stop-conditions": "échec d'une étape -> arrêt du workflow (les étapes suivantes ne s'exécutent pas) ; activeDeadlineSeconds ; Stop ChaosCenter / `lab.ps1 abort`",
+   "cleanup": "revert par chaque fault ; engines du contexte supprimés (onExit cleanup-chaos-resources)",
+   "risk": "moyen",
+   "prerequisites": [
+    "profil résilient recommandé"
+   ],
+   "max-duration": "750s",
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-network-then-pod-delete",
+   "kind": "composé",
+   "title": "Dégradation réseau puis suppression de pod (hat)",
+   "description": "Un pod `hat` déjà ralenti (200 ms) puis supprimé est remplacé par un pod sain.",
+   "hypothesis": "Un pod `hat` déjà ralenti (200 ms) puis supprimé est remplacé par un pod sain.",
+   "category": "composed",
+   "tags": [
+    "podtato-head",
+    "composed",
+    "reseau",
+    "enchainement"
+   ],
+   "faults": [
+    "pod-delete",
+    "pod-network-latency"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "-, podtato-head-hat",
+   "service-account": "argo-chaos (workflow) ; podtato-chaos (faults)",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "steps": [
+    "pod-network-latency-hat",
+    "pod-delete-hat"
+   ],
+   "duration": "90s d'injection cumulée",
+   "intensity": "voir chaque étape (valeurs des expériences unitaires)",
+   "interval": "étapes successives",
+   "affected": "voir chaque étape",
+   "selection": "voir chaque étape",
+   "probes": [
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-entry-sot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "probes de chaque étape Pass",
+   "stop-conditions": "échec d'une étape -> arrêt du workflow (les étapes suivantes ne s'exécutent pas) ; activeDeadlineSeconds ; Stop ChaosCenter / `lab.ps1 abort`",
+   "cleanup": "revert par chaque fault ; engines du contexte supprimés (onExit cleanup-chaos-resources)",
+   "risk": "moyen",
+   "prerequisites": [
+    "profil résilient recommandé"
+   ],
+   "max-duration": "570s",
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-cpu-memory-simultaneous",
+   "kind": "composé",
+   "title": "Saturation CPU et mémoire simultanées (hat)",
+   "description": "Une saturation CPU et une consommation de 64 Mi simultanées sur `hat` n'entraînent pas d'OOMKill.",
+   "hypothesis": "Une saturation CPU et une consommation de 64 Mi simultanées sur `hat` n'entraînent pas d'OOMKill.",
+   "category": "composed",
+   "tags": [
+    "podtato-head",
+    "composed",
+    "parallele",
+    "stress"
+   ],
+   "faults": [
+    "pod-cpu-hog",
+    "pod-memory-hog"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "podtato-head-hat",
+   "service-account": "argo-chaos (workflow) ; podtato-chaos (faults)",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "steps": [
+    "pod-cpu-hog-hat + pod-memory-hog-hat"
+   ],
+   "duration": "60s d'injection cumulée",
+   "intensity": "voir chaque étape (valeurs des expériences unitaires)",
+   "interval": "étapes successives",
+   "affected": "voir chaque étape",
+   "selection": "voir chaque étape",
+   "probes": [
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-entry-sot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "probes de chaque étape Pass",
+   "stop-conditions": "échec d'une étape -> arrêt du workflow (les étapes suivantes ne s'exécutent pas) ; activeDeadlineSeconds ; Stop ChaosCenter / `lab.ps1 abort`",
+   "cleanup": "revert par chaque fault ; engines du contexte supprimés (onExit cleanup-chaos-resources)",
+   "risk": "moyen",
+   "prerequisites": [
+    "profil résilient recommandé"
+   ],
+   "max-duration": "360s",
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-parallel-delete-and-latency",
+   "kind": "composé",
+   "title": "Suppression de pod (left-leg) et latence (hat) en parallèle",
+   "description": "Une suppression de pod et une latence réseau simultanées restent absorbées en profil résilient.",
+   "hypothesis": "Une suppression de pod et une latence réseau simultanées restent absorbées en profil résilient.",
+   "category": "composed",
+   "tags": [
+    "podtato-head",
+    "composed",
+    "parallele"
+   ],
+   "faults": [
+    "pod-delete",
+    "pod-network-latency"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat, deployment/podtato-head-left-leg",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat; app.kubernetes.io/component=podtato-head-left-leg",
+   "target-container": "-, podtato-head-hat",
+   "service-account": "argo-chaos (workflow) ; podtato-chaos (faults)",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "steps": [
+    "pod-delete-left-leg + pod-network-latency-hat"
+   ],
+   "duration": "60s d'injection cumulée",
+   "intensity": "voir chaque étape (valeurs des expériences unitaires)",
+   "interval": "étapes successives",
+   "affected": "voir chaque étape",
+   "selection": "voir chaque étape",
+   "probes": [
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-entry-sot",
+    "podtato-hat-eot",
+    "podtato-left-leg-eot"
+   ],
+   "success-criteria": "probes de chaque étape Pass",
+   "stop-conditions": "échec d'une étape -> arrêt du workflow (les étapes suivantes ne s'exécutent pas) ; activeDeadlineSeconds ; Stop ChaosCenter / `lab.ps1 abort`",
+   "cleanup": "revert par chaque fault ; engines du contexte supprimés (onExit cleanup-chaos-resources)",
+   "risk": "moyen",
+   "prerequisites": [
+    "profil résilient recommandé"
+   ],
+   "max-duration": "360s",
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-multi-service-failure",
+   "kind": "composé",
+   "title": "Défaillance simultanée de plusieurs microservices (hat + left-leg)",
+   "description": "La perte simultanée d'un pod `hat` et d'un pod `left-leg` est absorbée par le profil résilient (2 réplicas + PDB).",
+   "hypothesis": "La perte simultanée d'un pod `hat` et d'un pod `left-leg` est absorbée par le profil résilient (2 réplicas + PDB).",
+   "category": "composed",
+   "tags": [
+    "podtato-head",
+    "composed",
+    "parallele"
+   ],
+   "faults": [
+    "pod-delete"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat, deployment/podtato-head-left-leg",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat; app.kubernetes.io/component=podtato-head-left-leg",
+   "target-container": "-",
+   "service-account": "argo-chaos (workflow) ; podtato-chaos (faults)",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "steps": [
+    "pod-delete-hat + pod-delete-left-leg"
+   ],
+   "duration": "30s d'injection cumulée",
+   "intensity": "voir chaque étape (valeurs des expériences unitaires)",
+   "interval": "étapes successives",
+   "affected": "voir chaque étape",
+   "selection": "voir chaque étape",
+   "probes": [
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-entry-sot",
+    "podtato-hat-eot",
+    "podtato-left-leg-eot"
+   ],
+   "success-criteria": "probes de chaque étape Pass",
+   "stop-conditions": "échec d'une étape -> arrêt du workflow (les étapes suivantes ne s'exécutent pas) ; activeDeadlineSeconds ; Stop ChaosCenter / `lab.ps1 abort`",
+   "cleanup": "revert par chaque fault ; engines du contexte supprimés (onExit cleanup-chaos-resources)",
+   "risk": "faible",
+   "prerequisites": [
+    "profil résilient recommandé"
+   ],
+   "max-duration": "330s",
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-cascade-failure",
+   "kind": "composé",
+   "title": "Défaillance en cascade",
+   "description": "Kill du conteneur `hat`, puis stress CPU `hat` + mémoire `left-arm`, puis perte d'un pod `left-leg` : tout est récupéré.",
+   "hypothesis": "Kill du conteneur `hat`, puis stress CPU `hat` + mémoire `left-arm`, puis perte d'un pod `left-leg` : tout est récupéré.",
+   "category": "composed",
+   "tags": [
+    "podtato-head",
+    "composed",
+    "cascade"
+   ],
+   "faults": [
+    "container-kill",
+    "pod-cpu-hog",
+    "pod-delete",
+    "pod-memory-hog"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat, deployment/podtato-head-left-arm, deployment/podtato-head-left-leg",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat; app.kubernetes.io/component=podtato-head-left-arm; app.kubernetes.io/component=podtato-head-left-leg",
+   "target-container": "-, podtato-head-hat, podtato-head-left-arm",
+   "service-account": "argo-chaos (workflow) ; podtato-chaos (faults)",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "steps": [
+    "container-kill-hat",
+    "pod-cpu-hog-hat + pod-memory-hog-left-arm",
+    "pod-delete-left-leg",
+    "verify-recovery"
+   ],
+   "duration": "120s d'injection cumulée",
+   "intensity": "voir chaque étape (valeurs des expériences unitaires)",
+   "interval": "étapes successives",
+   "affected": "voir chaque étape",
+   "selection": "voir chaque étape",
+   "probes": [
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-entry-sot",
+    "podtato-hat-eot",
+    "podtato-left-arm-eot",
+    "podtato-left-leg-eot"
+   ],
+   "success-criteria": "probes de chaque étape Pass ; étape verify-recovery : Deployments disponibles et tous les microservices == 200 sous 120 s",
+   "stop-conditions": "échec d'une étape -> arrêt du workflow (les étapes suivantes ne s'exécutent pas) ; activeDeadlineSeconds ; Stop ChaosCenter / `lab.ps1 abort`",
+   "cleanup": "revert par chaque fault ; engines du contexte supprimés (onExit cleanup-chaos-resources)",
+   "risk": "moyen",
+   "prerequisites": [
+    "profil résilient recommandé"
+   ],
+   "max-duration": "1020s",
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-progressive-degradation",
+   "kind": "composé",
+   "title": "Dégradation progressive (latence, perte, limitation, isolation)",
+   "description": "L'application se dégrade par paliers croissants sur `hat` puis se rétablit totalement.",
+   "hypothesis": "L'application se dégrade par paliers croissants sur `hat` puis se rétablit totalement.",
+   "category": "composed",
+   "tags": [
+    "podtato-head",
+    "composed",
+    "progressif",
+    "reseau"
+   ],
+   "faults": [
+    "pod-network-latency",
+    "pod-network-loss",
+    "pod-network-partition",
+    "pod-network-rate-limit"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat; app.kubernetes.io/name=podtato-head",
+   "target-container": "-, podtato-head-hat",
+   "service-account": "argo-chaos (workflow) ; podtato-chaos (faults)",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "steps": [
+    "pod-network-latency-hat",
+    "pod-network-loss-hat",
+    "pod-network-rate-limit-hat",
+    "pod-network-partition-hat",
+    "verify-recovery"
+   ],
+   "duration": "210s d'injection cumulée",
+   "intensity": "voir chaque étape (valeurs des expériences unitaires)",
+   "interval": "étapes successives",
+   "affected": "voir chaque étape",
+   "selection": "voir chaque étape",
+   "probes": [
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-entry-sot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "probes de chaque étape Pass ; étape verify-recovery : Deployments disponibles et tous les microservices == 200 sous 120 s",
+   "stop-conditions": "échec d'une étape -> arrêt du workflow (les étapes suivantes ne s'exécutent pas) ; activeDeadlineSeconds ; Stop ChaosCenter / `lab.ps1 abort`",
+   "cleanup": "revert par chaque fault ; engines du contexte supprimés (onExit cleanup-chaos-resources)",
+   "risk": "moyen",
+   "prerequisites": [
+    "profil résilient recommandé"
+   ],
+   "max-duration": "1290s",
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-recovery-validation",
+   "kind": "composé",
+   "title": "Validation de la récupération après plusieurs injections",
+   "description": "Après trois injections successives (pod, réseau, conteneur), tous les microservices répondent et tous les Deployments sont disponibles sous 120 s.",
+   "hypothesis": "Après trois injections successives (pod, réseau, conteneur), tous les microservices répondent et tous les Deployments sont disponibles sous 120 s.",
+   "category": "composed",
+   "tags": [
+    "podtato-head",
+    "composed",
+    "recuperation"
+   ],
+   "faults": [
+    "container-kill",
+    "pod-delete",
+    "pod-network-loss"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat",
+   "target-container": "-, podtato-head-hat",
+   "service-account": "argo-chaos (workflow) ; podtato-chaos (faults)",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "steps": [
+    "pod-delete-hat",
+    "pod-network-loss-hat",
+    "container-kill-hat",
+    "verify-recovery"
+   ],
+   "duration": "120s d'injection cumulée",
+   "intensity": "voir chaque étape (valeurs des expériences unitaires)",
+   "interval": "étapes successives",
+   "affected": "voir chaque étape",
+   "selection": "voir chaque étape",
+   "probes": [
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-entry-sot",
+    "podtato-hat-eot"
+   ],
+   "success-criteria": "probes de chaque étape Pass ; étape verify-recovery : Deployments disponibles et tous les microservices == 200 sous 120 s",
+   "stop-conditions": "échec d'une étape -> arrêt du workflow (les étapes suivantes ne s'exécutent pas) ; activeDeadlineSeconds ; Stop ChaosCenter / `lab.ps1 abort`",
+   "cleanup": "revert par chaque fault ; engines du contexte supprimés (onExit cleanup-chaos-resources)",
+   "risk": "moyen",
+   "prerequisites": [
+    "profil résilient recommandé"
+   ],
+   "max-duration": "1020s",
+   "requires-confirmation": false
+  },
+  {
+   "experiment": "podtato-resilience-benchmark",
+   "kind": "composé",
+   "title": "Banc de comparaison des profils fragile et résilient",
+   "description": "Même batterie (suppression multi-pods, latence, perte d'un microservice) jouée sur chaque profil : le résilient obtient un meilleur score de résilience.",
+   "hypothesis": "Même batterie (suppression multi-pods, latence, perte d'un microservice) jouée sur chaque profil : le résilient obtient un meilleur score de résilience.",
+   "category": "composed",
+   "tags": [
+    "podtato-head",
+    "composed",
+    "comparaison",
+    "profils"
+   ],
+   "faults": [
+    "pod-delete",
+    "pod-network-latency"
+   ],
+   "infrastructure": "chaos-lab-infra (ChaosCenter, namespace litmus)",
+   "target-namespace": "podtato-head",
+   "target-workload": "deployment/podtato-head-hat, deployment/podtato-head-right-arm, deployments app.kubernetes.io/name=podtato-head",
+   "target-kind": "deployment",
+   "target-selector": "app.kubernetes.io/component=podtato-head-hat; app.kubernetes.io/component=podtato-head-right-arm; app.kubernetes.io/name=podtato-head",
+   "target-container": "-, podtato-head-hat",
+   "service-account": "argo-chaos (workflow) ; podtato-chaos (faults)",
+   "container-runtime": "containerd",
+   "socket-path": "/run/containerd/containerd.sock",
+   "steps": [
+    "pod-delete-multi",
+    "pod-network-latency-hat",
+    "microservice-failure-right-arm",
+    "verify-recovery"
+   ],
+   "duration": "120s d'injection cumulée",
+   "intensity": "voir chaque étape (valeurs des expériences unitaires)",
+   "interval": "étapes successives",
+   "affected": "voir chaque étape",
+   "selection": "voir chaque étape",
+   "probes": [
+    "podtato-entry-continuous",
+    "podtato-entry-eot",
+    "podtato-entry-sot",
+    "podtato-hat-eot",
+    "podtato-left-arm-eot",
+    "podtato-left-leg-eot",
+    "podtato-right-arm-eot",
+    "podtato-right-leg-eot"
+   ],
+   "success-criteria": "probes de chaque étape Pass ; étape verify-recovery : Deployments disponibles et tous les microservices == 200 sous 120 s",
+   "stop-conditions": "échec d'une étape -> arrêt du workflow (les étapes suivantes ne s'exécutent pas) ; activeDeadlineSeconds ; Stop ChaosCenter / `lab.ps1 abort`",
+   "cleanup": "revert par chaque fault ; engines du contexte supprimés (onExit cleanup-chaos-resources)",
+   "risk": "moyen",
+   "prerequisites": [
+    "exécuter une fois par profil (`lab.ps1 profile fragile|resilient`) puis comparer les scores dans ChaosCenter"
+   ],
+   "max-duration": "1020s",
+   "requires-confirmation": false
+  }
+ ]
+}

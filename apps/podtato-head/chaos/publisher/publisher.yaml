@@ -1,80 +1,94 @@
-# Publication des expériences Podtato-head dans ChaosCenter (API GraphQL officielle saveChaosExperiment).
-# - Git reste la source de vérité des définitions ; ce Job (hook PostSync) ne fait que les PUBLIER.
-# - Idempotent : un hash par expérience (ConfigMap chaos-publish-state) évite toute republication inutile.
-# - Il ne DÉCLENCHE jamais d'expérience (runChaosExperiment n'est appelé nulle part) : cf. docs/architecture/lifecycle.md.
-# - Les modifications faites ensuite dans ChaosCenter sont écrasées à la prochaine republication d'une
-#   définition modifiée dans Git ; une expérience créée dans l'UI (nom hors préfixe podtato-) n'est jamais touchée.
+# Mécanisme de publication des expériences Podtato-head dans ChaosCenter (ownership : application `podtato-head`).
+#  - Hook PostSync Argo CD : s'exécute après chaque synchronisation de l'application, quand les WorkflowTemplate
+#    (définitions des expériences), probes et RBAC sont à jour dans le cluster.
+#  - Script : publisher/publish.py (ConfigMap podtato-chaos-publisher-script, générée par kustomize depuis Git).
+#  - Rapport : ConfigMap podtato-chaos-publish-report, rattachée au Job (visible sous le Job dans Argo CD).
+#  - Ne déclenche JAMAIS d'expérience ; identifiants ChaosCenter = noms logiques stables (pas de doublon).
 apiVersion: v1
-kind: ConfigMap
+kind: ServiceAccount
 metadata:
-  name: podtato-chaos-publisher-script
+  name: podtato-chaos-publisher
   namespace: litmus
   labels: {app.kubernetes.io/part-of: podtato-head}
-data:
-  publish.sh: |
-    #!/bin/bash
-    set -euo pipefail
-    AUTH=http://litmus-auth-server-service:9003
-    GQL=http://litmus-server-service:9002/query
-    REFERER='http://litmus-frontend-service.litmus.svc.cluster.local:9091/'
-    log(){ echo "[$(date -u +%FT%TZ)] $*"; }
-    login(){ curl -s -X POST $AUTH/login -H 'Content-Type: application/json' -d "$(jq -n --arg u "$LITMUS_USERNAME" --arg p "$LITMUS_PASSWORD" '{username:$u,password:$p}')" | jq -r '.accessToken // empty'; }
-    gql(){ curl -s $GQL -H "Authorization: Bearer $TOK" -H "Referer: $REFERER" -H 'Content-Type: application/json' -d "$1"; }
-
-    for i in $(seq 1 120); do TOK=$(login || true); [ -n "$TOK" ] && break; sleep 5; done
-    [ -n "${TOK:-}" ] || { log "ERREUR login ChaosCenter impossible"; exit 1; }
-    PID=$(kubectl get cm litmus-chaos-lab-ids -o jsonpath='{.data.PROJECT_ID}')
-    INFRA=$(kubectl get secret subscriber-secret -o jsonpath='{.data.INFRA_ID}' | base64 -d)
-    log "projet=$PID infra=$INFRA"
-    for i in $(seq 1 60); do
-      ACTIVE=$(gql "$(jq -n --arg p "$PID" '{query:"query($p:ID!){listInfras(projectID:$p){infras{infraID isActive}}}",variables:{p:$p}}')" | jq -r --arg i "$INFRA" '.data.listInfras.infras[]?|select(.infraID==$i)|.isActive')
-      [ "$ACTIVE" = "true" ] && break; log "attente de l'infra active..."; sleep 5
-    done
-    [ "$ACTIVE" = "true" ] || { log "ERREUR infra inactive"; exit 1; }
-
-    # 1) probes ChaosCenter (catalogue /probes) : créées si absentes
-    EXISTING=$(gql "$(jq -n --arg p "$PID" '{query:"query($p:ID!){listProbes(projectID:$p){name}}",variables:{p:$p}}')" | jq -r '.data.listProbes[]?.name')
-    for f in /probes/*; do
-      PJ=$(yq -o=json -I0 "$f")
-      NAME=$(echo "$PJ" | jq -r .name)
-      if echo "$EXISTING" | grep -qx "$NAME"; then continue; fi
-      log "création de la probe $NAME"
-      REQ=$(echo "$PJ" | jq -c --arg p "$PID" '{query:"mutation($p:ID!,$r:ProbeRequest!){addProbe(request:$r,projectID:$p){name}}",variables:{p:$p,r:{name:.name,description:("Probe podtato-head "+.mode),type:.type,infrastructureType:"Kubernetes",tags:["podtato-head"],
-        kubernetesHTTPProperties:{probeTimeout:.runProperties.probeTimeout,interval:.runProperties.interval,retry:.runProperties.retry,attempt:.runProperties.attempt,stopOnFailure:.runProperties.stopOnFailure,url:."httpProbe/inputs".url,insecureSkipVerify:false,method:{get:{criteria:."httpProbe/inputs".method.get.criteria,responseCode:."httpProbe/inputs".method.get.responseCode}}}}}}')
-      gql "$REQ" | jq -c .
-    done
-
-    # 2) expériences
-    kubectl get cm chaos-publish-state >/dev/null 2>&1 || kubectl create cm chaos-publish-state >/dev/null
-    FAIL=0
-    for f in /workflows/*.yaml; do
-      WJ=$(yq -o=json -I0 "$f")
-      NAME=$(echo "$WJ" | jq -r .metadata.name)
-      SHA=$(echo "$WJ" | sha256sum | cut -c1-16)
-      KEY=${NAME//[^a-zA-Z0-9._-]/_}
-      OLD=$(kubectl get cm chaos-publish-state -o jsonpath="{.data.$KEY}" 2>/dev/null || true)
-      if [ "$OLD" = "$SHA" ]; then log "$NAME inchangé ($SHA)"; continue; fi
-      # remplace les probes inline par une référence (probeRef) vers les probes ChaosCenter, et sérialise l'engine en JSON
-      MANIFEST=$(echo "$WJ" | jq -c '
-        .spec.templates |= map(
-          if (.inputs.artifacts // [] | length) > 0 and (.inputs.artifacts[0].raw.data // "" | contains("kind: ChaosEngine")) then . else . end)')
-      for idx in $(echo "$MANIFEST" | jq -r '.spec.templates|to_entries[]|select((.value.inputs.artifacts//[]|length)>0)|.key'); do
-        DATA=$(echo "$MANIFEST" | jq -r ".spec.templates[$idx].inputs.artifacts[0].raw.data")
-        EJ=$(echo "$DATA" | yq -o=json -I0 -)
-        REFS=$(echo "$EJ" | jq -c '[.spec.experiments[0].spec.probe[]|{name:.name,mode:.mode}]')
-        # NB : ChaosCenter retire les '}}' du texte de l'engine -> l'engine doit être republié en YAML (pas en JSON)
-        NEW=$(echo "$EJ" | jq -c --arg refs "$REFS" 'del(.spec.experiments[0].spec.probe) | .metadata.annotations.probeRef=$refs' | yq -P -)
-        MANIFEST=$(echo "$MANIFEST" | jq -c --argjson i "$idx" --arg d "$NEW" '.spec.templates[$i].inputs.artifacts[0].raw.data=$d')
-      done
-      DESC=$(echo "$WJ" | jq -r '.metadata.annotations["chaos-lab/hypothesis"]')
-      REQ=$(jq -n --arg p "$PID" --arg id "$NAME" --arg d "$DESC" --arg m "$MANIFEST" --arg i "$INFRA" --arg sha "$SHA" \
-        '{query:"mutation($p:ID!,$r:SaveChaosExperimentRequest!){saveChaosExperiment(projectID:$p,request:$r)}",variables:{p:$p,r:{id:$id,name:$id,description:$d,manifest:$m,infraID:$i,tags:["podtato-head","gitops",("sha-"+$sha)]}}}')
-      RESP=$(gql "$REQ")
-      if echo "$RESP" | jq -e '.errors' >/dev/null; then log "ERREUR $NAME : $(echo "$RESP" | jq -c .errors)"; FAIL=1; continue; fi
-      log "$NAME publié : $(echo "$RESP" | jq -r .data.saveChaosExperiment)"
-      kubectl patch cm chaos-publish-state --type merge -p "{\"data\":{\"$KEY\":\"$SHA\"}}" >/dev/null
-    done
-    exit $FAIL
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: podtato-chaos-publisher
+  namespace: litmus
+  labels: {app.kubernetes.io/part-of: podtato-head}
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtemplates]
+    verbs: [get, list]
+  - apiGroups: [litmuschaos.io]
+    resources: [chaosexperiments]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [litmus-chaos-lab-ids, litmus-fault-catalog, podtato-probes, podtato-chaos-publish-report]
+    verbs: [get, patch, update]
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [subscriber-secret]
+    verbs: [get]
+  - apiGroups: [batch]
+    resources: [jobs]
+    resourceNames: [podtato-chaos-publisher]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: podtato-chaos-publisher
+  namespace: litmus
+  labels: {app.kubernetes.io/part-of: podtato-head}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: podtato-chaos-publisher}
+subjects: [{kind: ServiceAccount, name: podtato-chaos-publisher, namespace: litmus}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: podtato-chaos-publisher-read
+  namespace: podtato-head
+  labels: {app.kubernetes.io/part-of: podtato-head}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: podtato-chaos-publisher-read
+  namespace: podtato-head
+  labels: {app.kubernetes.io/part-of: podtato-head}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: podtato-chaos-publisher-read}
+subjects: [{kind: ServiceAccount, name: podtato-chaos-publisher, namespace: litmus}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: podtato-chaos-publisher-nodes
+  labels: {app.kubernetes.io/part-of: podtato-head}
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: podtato-chaos-publisher-nodes
+  labels: {app.kubernetes.io/part-of: podtato-head}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: podtato-chaos-publisher-nodes}
+subjects: [{kind: ServiceAccount, name: podtato-chaos-publisher, namespace: litmus}]
 ---
 apiVersion: batch/v1
 kind: Job
@@ -86,25 +100,20 @@ metadata:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
-  backoffLimit: 4
+  backoffLimit: 3
   template:
     metadata: {labels: {app.kubernetes.io/component: publisher}}
     spec:
-      serviceAccountName: litmus-registrar
-      restartPolicy: OnFailure
+      serviceAccountName: podtato-chaos-publisher
+      restartPolicy: Never
       containers:
         - name: publish
           image: alpine/k8s:1.34.1
-          command: ["bash", "/scripts/publish.sh"]
+          command: ["python3", "/scripts/publish.py"]
           env:
+            - {name: JOB_NAME, value: podtato-chaos-publisher}
             - {name: LITMUS_USERNAME, valueFrom: {secretKeyRef: {name: litmus-lab-credentials, key: LITMUS_USERNAME}}}
             - {name: LITMUS_PASSWORD, valueFrom: {secretKeyRef: {name: litmus-lab-credentials, key: LITMUS_PASSWORD}}}
-          volumeMounts:
-            - {name: scripts, mountPath: /scripts}
-            - {name: workflows, mountPath: /workflows}
-            - {name: probes, mountPath: /probes}
-          resources: {requests: {cpu: 10m, memory: 32Mi}}
-      volumes:
-        - {name: scripts, configMap: {name: podtato-chaos-publisher-script}}
-        - {name: workflows, configMap: {name: podtato-chaos-workflows}}
-        - {name: probes, configMap: {name: podtato-probes}}
+          volumeMounts: [{name: scripts, mountPath: /scripts}]
+          resources: {requests: {cpu: 20m, memory: 64Mi}}
+      volumes: [{name: scripts, configMap: {name: podtato-chaos-publisher-script}}]

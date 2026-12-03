@@ -7,16 +7,20 @@ metadata:
     context: podtato-head_node-io-stress-worker
     app.kubernetes.io/part-of: podtato-head
     chaos-lab/experiment: node-io-stress-worker
-  annotations:
-    chaos-lab/hypothesis: Une pression disque (10 %) sur le worker n'interrompt pas l'application.
-    chaos-lab/blast-radius: 1 nœud (chaos-lab-m03), stockage
-    chaos-lab/max-duration: 180s
   name: node-io-stress-worker
+  annotations:
+    chaos-lab/hypothesis: Un stress d'écriture de 2 Go sur chaos-lab-m03 n'interrompt pas l'application.
+    chaos-lab/max-duration: 60s
+    chaos-lab/usage: définition déclarative (stop) ; exécution via ChaosCenter (expérience podtato-node-io-stress-worker)
 spec:
   engineState: stop
   chaosServiceAccount: podtato-chaos-node
   jobCleanUpPolicy: retain
   monitoring: false
+  appinfo:
+    appns: ''
+    applabel: ''
+    appkind: ''
   experiments:
   - name: node-io-stress
     spec:
@@ -24,22 +28,27 @@ spec:
         env:
         - name: TOTAL_CHAOS_DURATION
           value: '60'
-        - name: FILESYSTEM_UTILIZATION_PERCENTAGE
-          value: '10'
-        - name: NUMBER_OF_WORKERS
-          value: '1'
         - name: TARGET_NODES
           value: chaos-lab-m03
+        - name: FILESYSTEM_UTILIZATION_BYTES
+          value: '2'
+        - name: NUMBER_OF_WORKERS
+          value: '1'
+        - name: CPU
+          value: '1'
+        - name: VM_WORKERS
+          value: '1'
       probe:
       - name: podtato-entry-sot
         type: httpProbe
         mode: SOT
+        description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
         runProperties:
           probeTimeout: 5s
           interval: 2s
-          retry: 2
-          attempt: 1
-          stopOnFailure: false
+          retry: 3
+          attempt: 3
+          stopOnFailure: true
         httpProbe/inputs:
           url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
           insecureSkipVerify: false
@@ -50,11 +59,12 @@ spec:
       - name: podtato-entry-continuous
         type: httpProbe
         mode: Continuous
+        description: Disponibilité de l'entrée PENDANT l'injection
         runProperties:
           probeTimeout: 5s
-          interval: 3s
+          interval: 5s
           retry: 2
-          attempt: 1
+          attempt: 2
           stopOnFailure: false
         httpProbe/inputs:
           url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
@@ -66,11 +76,12 @@ spec:
       - name: podtato-entry-eot
         type: httpProbe
         mode: EOT
+        description: Récupération de l'entrée sous 120 s APRÈS injection
         runProperties:
           probeTimeout: 5s
-          interval: 3s
-          retry: 10
-          attempt: 1
+          interval: 5s
+          retry: 24
+          attempt: 24
           stopOnFailure: false
         httpProbe/inputs:
           url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
@@ -79,7 +90,3 @@ spec:
             get:
               criteria: ==
               responseCode: '200'
-  appinfo:
-    appns: ''
-    applabel: ''
-    appkind: ''

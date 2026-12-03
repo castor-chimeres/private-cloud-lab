@@ -7,16 +7,20 @@ metadata:
     context: podtato-head_pod-delete-hat
     app.kubernetes.io/part-of: podtato-head
     chaos-lab/experiment: pod-delete-hat
-  annotations:
-    chaos-lab/hypothesis: Si le pod `hat` est supprimé, l'application reste disponible (profil résilient) ou se rétablit seule (profil fragile).
-    chaos-lab/blast-radius: 1 composant (hat), namespace podtato-head
-    chaos-lab/max-duration: 120s
   name: pod-delete-hat
+  annotations:
+    chaos-lab/hypothesis: La suppression d'un pod `hat` n'interrompt pas l'entrée ; le pod est recréé et `hat` répond sous 120 s.
+    chaos-lab/max-duration: 30s
+    chaos-lab/usage: définition déclarative (stop) ; exécution via ChaosCenter (expérience podtato-pod-delete-hat)
 spec:
   engineState: stop
   chaosServiceAccount: podtato-chaos
   jobCleanUpPolicy: retain
   monitoring: false
+  appinfo:
+    appns: podtato-head
+    applabel: app.kubernetes.io/component=podtato-head-hat
+    appkind: deployment
   experiments:
   - name: pod-delete
     spec:
@@ -29,17 +33,20 @@ spec:
         - name: FORCE
           value: 'false'
         - name: PODS_AFFECTED_PERC
-          value: '100'
+          value: '50'
+        - name: SEQUENCE
+          value: parallel
       probe:
       - name: podtato-entry-sot
         type: httpProbe
         mode: SOT
+        description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
         runProperties:
           probeTimeout: 5s
           interval: 2s
-          retry: 2
-          attempt: 1
-          stopOnFailure: false
+          retry: 3
+          attempt: 3
+          stopOnFailure: true
         httpProbe/inputs:
           url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
           insecureSkipVerify: false
@@ -50,11 +57,12 @@ spec:
       - name: podtato-entry-continuous
         type: httpProbe
         mode: Continuous
+        description: Disponibilité de l'entrée PENDANT l'injection
         runProperties:
           probeTimeout: 5s
-          interval: 3s
+          interval: 5s
           retry: 2
-          attempt: 1
+          attempt: 2
           stopOnFailure: false
         httpProbe/inputs:
           url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
@@ -66,11 +74,12 @@ spec:
       - name: podtato-entry-eot
         type: httpProbe
         mode: EOT
+        description: Récupération de l'entrée sous 120 s APRÈS injection
         runProperties:
           probeTimeout: 5s
-          interval: 3s
-          retry: 10
-          attempt: 1
+          interval: 5s
+          retry: 24
+          attempt: 24
           stopOnFailure: false
         httpProbe/inputs:
           url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
@@ -79,7 +88,20 @@ spec:
             get:
               criteria: ==
               responseCode: '200'
-  appinfo:
-    appns: podtato-head
-    applabel: app.kubernetes.io/component=podtato-head-hat
-    appkind: deployment
+      - name: podtato-hat-eot
+        type: httpProbe
+        mode: EOT
+        description: Récupération du microservice hat (via l'entrée) sous 120 s
+        runProperties:
+          probeTimeout: 5s
+          interval: 5s
+          retry: 24
+          attempt: 24
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/hat/hat.svg
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'

@@ -22,7 +22,7 @@ spec:
     - {server: https://kubernetes.default.svc, namespace: podtato-head}
     - {server: https://kubernetes.default.svc, namespace: chaos-targets}
     - {server: https://kubernetes.default.svc, namespace: observability}
-    - {server: https://kubernetes.default.svc, namespace: litmus}   # ChaosEngine/ChaosExperiment vivent dans le namespace de l'infra
+    - {server: https://kubernetes.default.svc, namespace: litmus}   # expériences (WorkflowTemplate) et ChaosEngine vivent dans le namespace de l'infra
   clusterResourceWhitelist:
     - {group: '', kind: Namespace}
     - {group: rbac.authorization.k8s.io, kind: ClusterRole}

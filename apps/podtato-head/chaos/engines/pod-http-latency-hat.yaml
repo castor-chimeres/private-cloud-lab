@@ -1,0 +1,117 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  namespace: litmus
+  labels:
+    context: podtato-head_pod-http-latency-hat
+    app.kubernetes.io/part-of: podtato-head
+    chaos-lab/experiment: pod-http-latency-hat
+  name: pod-http-latency-hat
+  annotations:
+    chaos-lab/hypothesis: 200 ms de latence HTTP ajoutée par `hat` ralentissent l'affichage sans erreur.
+    chaos-lab/max-duration: 60s
+    chaos-lab/usage: définition déclarative (stop) ; exécution via ChaosCenter (expérience podtato-pod-http-latency-hat)
+spec:
+  engineState: stop
+  chaosServiceAccount: podtato-chaos
+  jobCleanUpPolicy: retain
+  monitoring: false
+  appinfo:
+    appns: podtato-head
+    applabel: app.kubernetes.io/component=podtato-head-hat
+    appkind: deployment
+  experiments:
+  - name: pod-http-latency
+    spec:
+      components:
+        env:
+        - name: TOTAL_CHAOS_DURATION
+          value: '60'
+        - name: LATENCY
+          value: '200'
+        - name: TARGET_SERVICE_PORT
+          value: '9000'
+        - name: PROXY_PORT
+          value: '20000'
+        - name: TOXICITY
+          value: '100'
+        - name: PODS_AFFECTED_PERC
+          value: '50'
+        - name: NETWORK_INTERFACE
+          value: eth0
+        - name: TARGET_CONTAINER
+          value: podtato-head-hat
+        - name: CONTAINER_RUNTIME
+          value: containerd
+        - name: SOCKET_PATH
+          value: /run/containerd/containerd.sock
+      probe:
+      - name: podtato-entry-sot
+        type: httpProbe
+        mode: SOT
+        description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
+        runProperties:
+          probeTimeout: 5s
+          interval: 2s
+          retry: 3
+          attempt: 3
+          stopOnFailure: true
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-continuous
+        type: httpProbe
+        mode: Continuous
+        description: Disponibilité de l'entrée PENDANT l'injection
+        runProperties:
+          probeTimeout: 5s
+          interval: 5s
+          retry: 2
+          attempt: 2
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-eot
+        type: httpProbe
+        mode: EOT
+        description: Récupération de l'entrée sous 120 s APRÈS injection
+        runProperties:
+          probeTimeout: 5s
+          interval: 5s
+          retry: 24
+          attempt: 24
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-hat-eot
+        type: httpProbe
+        mode: EOT
+        description: Récupération du microservice hat (via l'entrée) sous 120 s
+        runProperties:
+          probeTimeout: 5s
+          interval: 5s
+          retry: 24
+          attempt: 24
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/hat/hat.svg
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'

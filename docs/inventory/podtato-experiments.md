@@ -1,25 +1,60 @@
-# Expériences Podtato-head (générées)
+# Catalogue des expériences Podtato-head (généré)
 
-| Workflow | Faute(s) | Catégorie | Hypothèse | Blast radius | Durée max | Confirmation |
-|---|---|---|---|---|---|---|
-| podtato-pod-delete-hat | pod-delete | workload | Si le pod `hat` est supprimé, l'application reste disponible (profil résilient) ou se rétablit seule (profil fragile). | 1 composant (hat), namespace podtato-head | 120s | non |
-| podtato-container-kill-hat | container-kill | workload | Le kill du conteneur `hat` est absorbé par le redémarrage kubelet ; le service reste disponible. | 1 conteneur (hat) | 120s | non |
-| podtato-pod-cpu-hog-hat | pod-cpu-hog | workload | Une saturation CPU du `hat` n'empêche pas l'application de répondre (limites CPU du profil résilient). | 1 conteneur (hat), 1 coeur | 150s | non |
-| podtato-pod-memory-hog-left-arm | pod-memory-hog | workload | Une pression mémoire sur `left-arm` (limite 128Mi en résilient) provoque au pire un OOMKill récupéré par kubelet. | 1 conteneur (left-arm) | 150s | non |
-| podtato-pod-io-stress-right-leg | pod-io-stress | workload | Un stress I/O sur `right-leg` ne dégrade pas la disponibilité (application sans état disque). | 1 conteneur (right-leg) | 150s | non |
-| podtato-pod-delete-left-leg | pod-delete | workload | Si le pod `left-leg` est supprimé, l'application reste disponible ou se rétablit seule. | 1 composant (left-leg) | 120s | non |
-| podtato-pod-network-latency-hat | pod-network-latency | network | Une latence de 2 s vers `hat` dégrade le temps de réponse sans rendre l'application indisponible. | 1 pod (hat) ; interface eth0 | 150s | non |
-| podtato-pod-network-loss-hat | pod-network-loss | network | Une perte de paquets totale vers `hat` est détectée ; l'application se rétablit après l'injection. | 1 pod (hat) | 150s | non |
-| podtato-pod-network-corruption-hat | pod-network-corruption | network | 50 % de paquets corrompus vers `hat` sont absorbés par les retransmissions TCP. | 1 pod (hat) | 150s | non |
-| podtato-pod-network-duplication-hat | pod-network-duplication | network | La duplication de paquets vers `hat` n'a pas d'impact fonctionnel. | 1 pod (hat) | 150s | non |
-| podtato-pod-dns-error-entry | pod-dns-error | network | Une panne DNS pour `hat` côté `entry` rend l'assemblage incomplet pendant l'injection ; retour à la normale ensuite. | 1 pod (entry), résolution de podtato-head-hat | 150s | non |
-| podtato-pod-network-partition-hat | pod-network-partition | network | Une partition réseau isolant `hat` (NetworkPolicy temporaire, appliquée par Calico) est détectée puis levée. | 1 composant (hat) isolé via NetworkPolicy | 150s | non |
-| podtato-node-drain-worker | node-drain | node | Le drain du worker chaos-lab-m03 (indisponibilité d'un worker) laisse l'application disponible en profil résilient. | 1 nœud (chaos-lab-m03) : TOUS les pods qui y tournent, y compris la plateforme éventuellement | 240s | oui |
-| podtato-node-cpu-hog-worker | node-cpu-hog | node | La saturation CPU du worker n'interrompt pas l'application. | 1 nœud (chaos-lab-m03) | 180s | oui |
-| podtato-node-memory-hog-worker | node-memory-hog | node | 30 % de mémoire consommée sur le worker n'interrompt pas l'application. | 1 nœud (chaos-lab-m03) | 180s | oui |
-| podtato-node-io-stress-worker | node-io-stress | node | Une pression disque (10 %) sur le worker n'interrompt pas l'application. | 1 nœud (chaos-lab-m03), stockage | 180s | oui |
-| podtato-chain-delete-then-cpu | pod-delete → pod-cpu-hog | composé | Deux fautes successives sur `hat` ne cumulent pas leurs effets : l'application se rétablit entre les deux. | multi-composants | 270s | non |
-| podtato-parallel-delete-and-latency | pod-delete+pod-network-latency | composé | Une suppression de pod et une latence réseau simultanées restent absorbées par le profil résilient. | multi-composants | 150s | non |
-| podtato-progressive-degradation | pod-network-latency → pod-network-loss → pod-network-partition | composé | L'application se dégrade graduellement et se rétablit totalement à la fin. | multi-composants | 450s | non |
-| podtato-multi-service-failure | pod-delete+pod-delete | composé | Défaillance simultanée de `hat` et `left-leg` : le profil résilient (2 réplicas + PDB) reste disponible, le fragile non. | multi-composants | 120s | non |
-| podtato-cascade-failure | container-kill → pod-cpu-hog+pod-memory-hog → pod-delete | composé | Une cascade de défaillances sur plusieurs composants est récupérée ; les probes EOT valident le rétablissement. | multi-composants | 390s | non |
+Généré par `tools/gen_podtato_chaos.py` depuis `apps/podtato-head/chaos/environment.yaml` (faits découverts par `tools/discover_env.py`). Détail complet (tous les paramètres) : `podtato-experiments.json` et annotations `chaos-lab/*` des WorkflowTemplate.
+
+42 expériences : workloads = 11, network = 15, infrastructure = 6, composed = 10.
+
+| Expérience | Catégorie | Fault(s) | Cible | Intensité | Durée | Risque | Confirmation |
+|---|---|---|---|---|---|---|---|
+| podtato-pod-delete-hat | workloads | pod-delete | deployment/podtato-head-hat | suppression gracieuse (FORCE=false) | 30s | faible | non |
+| podtato-pod-delete-left-leg | workloads | pod-delete | deployment/podtato-head-left-leg | suppression gracieuse | 30s | faible | non |
+| podtato-pod-delete-multi | workloads | pod-delete | deployments app.kubernetes.io/name=podtato-head | suppression gracieuse | 30s | moyen | non |
+| podtato-microservice-failure-right-arm | workloads | pod-delete | deployment/podtato-head-right-arm | tous les réplicas supprimés | 30s | moyen | non |
+| podtato-entry-failure | workloads | pod-delete | deployment/podtato-head-entry | tous les réplicas de l'entrée supprimés | 30s | moyen | non |
+| podtato-container-kill-hat | workloads | container-kill | deployment/podtato-head-hat | SIGKILL | 30s | moyen | non |
+| podtato-pod-cpu-hog-hat | workloads | pod-cpu-hog | deployment/podtato-head-hat | 1 cœur à 100 % (borné par limits.cpu=200m en résilient) | 60s | moyen | non |
+| podtato-pod-memory-hog-left-arm | workloads | pod-memory-hog | deployment/podtato-head-left-arm | 64 Mi (50 % de limits.memory=128Mi) | 60s | moyen | non |
+| podtato-pod-io-stress-right-leg | workloads | pod-io-stress | deployment/podtato-head-right-leg | 1 Go écrit, 1 worker stress-ng | 30s | moyen | non |
+| podtato-disk-fill-right-leg | workloads | disk-fill | deployment/podtato-head-right-leg | 256 Mi écrits dans le stockage éphémère | 30s | moyen | non |
+| podtato-pod-autoscaler-hat | workloads | pod-autoscaler | deployment/podtato-head-hat | 4 réplicas demandés | 30s | faible | non |
+| podtato-pod-network-latency-hat | network | pod-network-latency | deployment/podtato-head-hat | 200 ms, gigue 0 | 60s | moyen | non |
+| podtato-pod-network-loss-hat | network | pod-network-loss | deployment/podtato-head-hat | 10 % de perte | 60s | moyen | non |
+| podtato-pod-network-duplication-hat | network | pod-network-duplication | deployment/podtato-head-hat | 10 % de duplication | 60s | faible | non |
+| podtato-pod-network-corruption-hat | network | pod-network-corruption | deployment/podtato-head-hat | 5 % de corruption | 60s | moyen | non |
+| podtato-pod-network-rate-limit-hat | network | pod-network-rate-limit | deployment/podtato-head-hat | 1 mbit/s (burst 32kb, file 2mb) | 60s | faible | non |
+| podtato-pod-network-partition-hat | network | pod-network-partition | deployment/podtato-head-hat | tout le trafic entrant/sortant de hat bloqué | 30s | moyen | non |
+| podtato-pod-dns-error-entry | network | pod-dns-error | deployment/podtato-head-entry | NXDOMAIN pour podtato-head-hat | 30s | moyen | non |
+| podtato-pod-dns-spoof-entry | network | pod-dns-spoof | deployment/podtato-head-entry | podtato-head-hat -> podtato-head-right-arm | 30s | moyen | non |
+| podtato-dns-latency-entry | network | pod-network-latency | deployment/podtato-head-entry | 200 ms vers 10.96.0.10 (kube-dns) uniquement | 30s | moyen | non |
+| podtato-inter-service-latency-entry-hat | network | pod-network-latency | deployment/podtato-head-entry | 200 ms sur le flux entry -> hat | 60s | moyen | non |
+| podtato-pod-http-latency-hat | network | pod-http-latency | deployment/podtato-head-hat | +200 ms par réponse HTTP | 60s | faible | non |
+| podtato-pod-http-status-code-hat | network | pod-http-status-code | deployment/podtato-head-hat | 100 % des réponses en 500 | 30s | moyen | non |
+| podtato-pod-http-modify-header-hat | network | pod-http-modify-header | deployment/podtato-head-hat | en-tête X-Chaos-Lab ajouté aux réponses | 30s | faible | non |
+| podtato-pod-http-modify-body-hat | network | pod-http-modify-body | deployment/podtato-head-hat | corps remplacé par un SVG vide | 30s | faible | non |
+| podtato-pod-http-reset-peer-hat | network | pod-http-reset-peer | deployment/podtato-head-hat | RST immédiat sur 100 % des connexions | 30s | moyen | non |
+| podtato-node-drain-worker | infrastructure | node-drain | node/chaos-lab-m03 | cordon + éviction de tous les pods | 60s | élevé | oui |
+| podtato-node-taint-worker | infrastructure | node-taint | node/chaos-lab-m03 | taint NoExecute | 60s | élevé | oui |
+| podtato-kubelet-service-kill-worker | infrastructure | kubelet-service-kill | node/chaos-lab-m03 | systemctl stop kubelet (helper privilégié) | 60s | élevé | oui |
+| podtato-node-cpu-hog-worker | infrastructure | node-cpu-hog | node/chaos-lab-m03 | 2 cœurs à 100 % | 60s | élevé | oui |
+| podtato-node-memory-hog-worker | infrastructure | node-memory-hog | node/chaos-lab-m03 | 2048 Mi | 60s | élevé | oui |
+| podtato-node-io-stress-worker | infrastructure | node-io-stress | node/chaos-lab-m03 | 2 Go écrits, 1 worker | 60s | élevé | oui |
+| podtato-chain-delete-then-cpu | composed | pod-cpu-hog, pod-delete | deployment/podtato-head-hat | voir chaque étape (valeurs des expériences unitaires) | 90s d'injection cumulée | moyen | non |
+| podtato-sequential-microservice-deletion | composed | pod-delete | deployment/podtato-head-hat, deployment/podtato-head-left-leg, deployment/podtato-head-right-arm | voir chaque étape (valeurs des expériences unitaires) | 90s d'injection cumulée | moyen | non |
+| podtato-network-then-pod-delete | composed | pod-delete, pod-network-latency | deployment/podtato-head-hat | voir chaque étape (valeurs des expériences unitaires) | 90s d'injection cumulée | moyen | non |
+| podtato-cpu-memory-simultaneous | composed | pod-cpu-hog, pod-memory-hog | deployment/podtato-head-hat | voir chaque étape (valeurs des expériences unitaires) | 60s d'injection cumulée | moyen | non |
+| podtato-parallel-delete-and-latency | composed | pod-delete, pod-network-latency | deployment/podtato-head-hat, deployment/podtato-head-left-leg | voir chaque étape (valeurs des expériences unitaires) | 60s d'injection cumulée | moyen | non |
+| podtato-multi-service-failure | composed | pod-delete | deployment/podtato-head-hat, deployment/podtato-head-left-leg | voir chaque étape (valeurs des expériences unitaires) | 30s d'injection cumulée | faible | non |
+| podtato-cascade-failure | composed | container-kill, pod-cpu-hog, pod-delete, pod-memory-hog | deployment/podtato-head-hat, deployment/podtato-head-left-arm, deployment/podtato-head-left-leg | voir chaque étape (valeurs des expériences unitaires) | 120s d'injection cumulée | moyen | non |
+| podtato-progressive-degradation | composed | pod-network-latency, pod-network-loss, pod-network-partition, pod-network-rate-limit | deployment/podtato-head-hat | voir chaque étape (valeurs des expériences unitaires) | 210s d'injection cumulée | moyen | non |
+| podtato-recovery-validation | composed | container-kill, pod-delete, pod-network-loss | deployment/podtato-head-hat | voir chaque étape (valeurs des expériences unitaires) | 120s d'injection cumulée | moyen | non |
+| podtato-resilience-benchmark | composed | pod-delete, pod-network-latency | deployment/podtato-head-hat, deployment/podtato-head-right-arm, deployments app.kubernetes.io/name=podtato-head | voir chaque étape (valeurs des expériences unitaires) | 120s d'injection cumulée | moyen | non |
+
+## Faults Kubernetes natives non exploitées
+
+| Fault | Raison |
+|---|---|
+| docker-service-kill | runtime containerd : le service docker n'existe pas dans les nœuds |
+| node-poweroff | nécessite un accès SSH ; éteindrait définitivement un conteneur-nœud minikube (non récupérable sans `minikube start`) |
+| node-restart | nécessite un accès SSH au nœud (clé privée en Secret) : aucun credential dans le labo ; redémarrerait le conteneur-nœud minikube |
+| pod-cpu-hog-exec | exécute md5sum dans le conteneur cible : images Podtato-head sans shell (vérifié : exec sh -> not found) |
+| pod-memory-hog-exec | exécute dd dans le conteneur cible : images Podtato-head sans shell |

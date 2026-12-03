@@ -1,0 +1,573 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: podtato-progressive-degradation
+  namespace: litmus
+  labels:
+    app.kubernetes.io/part-of: podtato-head
+    chaos-lab/managed-by: podtato-chaos-publisher
+    chaos-lab/experiment: progressive-degradation
+    chaos-lab/category: composed
+    chaos-lab/risk: moyen
+  annotations:
+    chaos-lab/title: Dégradation progressive (latence, perte, limitation, isolation)
+    chaos-lab/description: L'application se dégrade par paliers croissants sur `hat` puis se rétablit totalement.
+    chaos-lab/hypothesis: L'application se dégrade par paliers croissants sur `hat` puis se rétablit totalement.
+    chaos-lab/category: composed
+    chaos-lab/tags: '["podtato-head", "composed", "progressif", "reseau"]'
+    chaos-lab/faults: '["pod-network-latency", "pod-network-loss", "pod-network-partition", "pod-network-rate-limit"]'
+    chaos-lab/infrastructure: chaos-lab-infra (ChaosCenter, namespace litmus)
+    chaos-lab/target-namespace: podtato-head
+    chaos-lab/target-workload: deployment/podtato-head-hat
+    chaos-lab/target-kind: deployment
+    chaos-lab/target-selector: app.kubernetes.io/component=podtato-head-hat; app.kubernetes.io/name=podtato-head
+    chaos-lab/target-container: -, podtato-head-hat
+    chaos-lab/service-account: argo-chaos (workflow) ; podtato-chaos (faults)
+    chaos-lab/container-runtime: containerd
+    chaos-lab/socket-path: /run/containerd/containerd.sock
+    chaos-lab/steps: '["pod-network-latency-hat", "pod-network-loss-hat", "pod-network-rate-limit-hat", "pod-network-partition-hat", "verify-recovery"]'
+    chaos-lab/duration: 210s d'injection cumulée
+    chaos-lab/intensity: voir chaque étape (valeurs des expériences unitaires)
+    chaos-lab/interval: étapes successives
+    chaos-lab/affected: voir chaque étape
+    chaos-lab/selection: voir chaque étape
+    chaos-lab/probes: '["podtato-entry-continuous", "podtato-entry-eot", "podtato-entry-sot", "podtato-hat-eot"]'
+    chaos-lab/success-criteria: 'probes de chaque étape Pass ; étape verify-recovery : Deployments disponibles et tous les microservices == 200 sous 120 s'
+    chaos-lab/stop-conditions: échec d'une étape -> arrêt du workflow (les étapes suivantes ne s'exécutent pas) ; activeDeadlineSeconds ; Stop ChaosCenter / `lab.ps1 abort`
+    chaos-lab/cleanup: revert par chaque fault ; engines du contexte supprimés (onExit cleanup-chaos-resources)
+    chaos-lab/risk: moyen
+    chaos-lab/prerequisites: '["profil résilient recommandé"]'
+    chaos-lab/max-duration: 1290s
+    chaos-lab/requires-confirmation: 'false'
+    chaos-lab/verify: '{"pods": ["podtato-head|app.kubernetes.io/component=podtato-head-hat|podtato-head-hat", "podtato-head|app.kubernetes.io/name=podtato-head|"], "nodes": []}'
+spec:
+  entrypoint: argowf-chaos
+  onExit: cleanup-chaos-resources
+  serviceAccountName: argo-chaos
+  securityContext:
+    runAsUser: 1000
+    runAsNonRoot: true
+  activeDeadlineSeconds: 1290
+  arguments:
+    parameters:
+    - name: adminModeNamespace
+      value: litmus
+    - name: appNamespace
+      value: podtato-head
+  templates:
+  - name: argowf-chaos
+    steps:
+    - - name: run-chaos-1
+        template: run-chaos-1
+    - - name: run-chaos-2
+        template: run-chaos-2
+    - - name: run-chaos-3
+        template: run-chaos-3
+    - - name: run-chaos-4
+        template: run-chaos-4
+    - - name: verify-recovery
+        template: verify-recovery
+  - name: run-chaos-1
+    inputs:
+      artifacts:
+      - name: run-chaos-1
+        path: /tmp/chaosengine.yaml
+        raw:
+          data: |
+            apiVersion: litmuschaos.io/v1alpha1
+            kind: ChaosEngine
+            metadata:
+              namespace: litmus
+              labels:
+                context: podtato-head_progressive-degradation
+                app.kubernetes.io/part-of: podtato-head
+                chaos-lab/experiment: pod-network-latency-hat
+              generateName: pod-network-latency-hat-
+            spec:
+              engineState: active
+              chaosServiceAccount: podtato-chaos
+              jobCleanUpPolicy: delete
+              monitoring: false
+              appinfo:
+                appns: podtato-head
+                applabel: app.kubernetes.io/component=podtato-head-hat
+                appkind: deployment
+              experiments:
+              - name: pod-network-latency
+                spec:
+                  components:
+                    env:
+                    - name: TOTAL_CHAOS_DURATION
+                      value: '60'
+                    - name: NETWORK_LATENCY
+                      value: '200'
+                    - name: JITTER
+                      value: '0'
+                    - name: PODS_AFFECTED_PERC
+                      value: '50'
+                    - name: NETWORK_INTERFACE
+                      value: eth0
+                    - name: TARGET_CONTAINER
+                      value: podtato-head-hat
+                    - name: CONTAINER_RUNTIME
+                      value: containerd
+                    - name: SOCKET_PATH
+                      value: /run/containerd/containerd.sock
+                  probe:
+                  - name: podtato-entry-sot
+                    type: httpProbe
+                    mode: SOT
+                    description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 2s
+                      retry: 3
+                      attempt: 3
+                      stopOnFailure: true
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-continuous
+                    type: httpProbe
+                    mode: Continuous
+                    description: Disponibilité de l'entrée PENDANT l'injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 2
+                      attempt: 2
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-eot
+                    type: httpProbe
+                    mode: EOT
+                    description: Récupération de l'entrée sous 120 s APRÈS injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 24
+                      attempt: 24
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-hat-eot
+                    type: httpProbe
+                    mode: EOT
+                    description: Récupération du microservice hat (via l'entrée) sous 120 s
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 24
+                      attempt: 24
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/hat/hat.svg
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+    metadata:
+      labels:
+        weight: '10'
+    container:
+      image: litmuschaos/litmus-checker:3.30.0
+      args:
+      - -file=/tmp/chaosengine.yaml
+      - -saveName=/tmp/engine-name
+  - name: run-chaos-2
+    inputs:
+      artifacts:
+      - name: run-chaos-2
+        path: /tmp/chaosengine.yaml
+        raw:
+          data: |
+            apiVersion: litmuschaos.io/v1alpha1
+            kind: ChaosEngine
+            metadata:
+              namespace: litmus
+              labels:
+                context: podtato-head_progressive-degradation
+                app.kubernetes.io/part-of: podtato-head
+                chaos-lab/experiment: pod-network-loss-hat
+              generateName: pod-network-loss-hat-
+            spec:
+              engineState: active
+              chaosServiceAccount: podtato-chaos
+              jobCleanUpPolicy: delete
+              monitoring: false
+              appinfo:
+                appns: podtato-head
+                applabel: app.kubernetes.io/component=podtato-head-hat
+                appkind: deployment
+              experiments:
+              - name: pod-network-loss
+                spec:
+                  components:
+                    env:
+                    - name: TOTAL_CHAOS_DURATION
+                      value: '60'
+                    - name: NETWORK_PACKET_LOSS_PERCENTAGE
+                      value: '10'
+                    - name: PODS_AFFECTED_PERC
+                      value: '50'
+                    - name: NETWORK_INTERFACE
+                      value: eth0
+                    - name: TARGET_CONTAINER
+                      value: podtato-head-hat
+                    - name: CONTAINER_RUNTIME
+                      value: containerd
+                    - name: SOCKET_PATH
+                      value: /run/containerd/containerd.sock
+                  probe:
+                  - name: podtato-entry-sot
+                    type: httpProbe
+                    mode: SOT
+                    description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 2s
+                      retry: 3
+                      attempt: 3
+                      stopOnFailure: true
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-continuous
+                    type: httpProbe
+                    mode: Continuous
+                    description: Disponibilité de l'entrée PENDANT l'injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 2
+                      attempt: 2
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-eot
+                    type: httpProbe
+                    mode: EOT
+                    description: Récupération de l'entrée sous 120 s APRÈS injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 24
+                      attempt: 24
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-hat-eot
+                    type: httpProbe
+                    mode: EOT
+                    description: Récupération du microservice hat (via l'entrée) sous 120 s
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 24
+                      attempt: 24
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/hat/hat.svg
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+    metadata:
+      labels:
+        weight: '10'
+    container:
+      image: litmuschaos/litmus-checker:3.30.0
+      args:
+      - -file=/tmp/chaosengine.yaml
+      - -saveName=/tmp/engine-name
+  - name: run-chaos-3
+    inputs:
+      artifacts:
+      - name: run-chaos-3
+        path: /tmp/chaosengine.yaml
+        raw:
+          data: |
+            apiVersion: litmuschaos.io/v1alpha1
+            kind: ChaosEngine
+            metadata:
+              namespace: litmus
+              labels:
+                context: podtato-head_progressive-degradation
+                app.kubernetes.io/part-of: podtato-head
+                chaos-lab/experiment: pod-network-rate-limit-hat
+              generateName: pod-network-rate-limit-hat-
+            spec:
+              engineState: active
+              chaosServiceAccount: podtato-chaos
+              jobCleanUpPolicy: delete
+              monitoring: false
+              appinfo:
+                appns: podtato-head
+                applabel: app.kubernetes.io/component=podtato-head-hat
+                appkind: deployment
+              experiments:
+              - name: pod-network-rate-limit
+                spec:
+                  components:
+                    env:
+                    - name: TOTAL_CHAOS_DURATION
+                      value: '60'
+                    - name: NETWORK_BANDWIDTH
+                      value: 1mbit
+                    - name: BURST
+                      value: 32kb
+                    - name: LIMIT
+                      value: 2mb
+                    - name: PODS_AFFECTED_PERC
+                      value: '50'
+                    - name: NETWORK_INTERFACE
+                      value: eth0
+                    - name: TARGET_CONTAINER
+                      value: podtato-head-hat
+                    - name: CONTAINER_RUNTIME
+                      value: containerd
+                    - name: SOCKET_PATH
+                      value: /run/containerd/containerd.sock
+                  probe:
+                  - name: podtato-entry-sot
+                    type: httpProbe
+                    mode: SOT
+                    description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 2s
+                      retry: 3
+                      attempt: 3
+                      stopOnFailure: true
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-continuous
+                    type: httpProbe
+                    mode: Continuous
+                    description: Disponibilité de l'entrée PENDANT l'injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 2
+                      attempt: 2
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-eot
+                    type: httpProbe
+                    mode: EOT
+                    description: Récupération de l'entrée sous 120 s APRÈS injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 24
+                      attempt: 24
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-hat-eot
+                    type: httpProbe
+                    mode: EOT
+                    description: Récupération du microservice hat (via l'entrée) sous 120 s
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 24
+                      attempt: 24
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/hat/hat.svg
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+    metadata:
+      labels:
+        weight: '10'
+    container:
+      image: litmuschaos/litmus-checker:3.30.0
+      args:
+      - -file=/tmp/chaosengine.yaml
+      - -saveName=/tmp/engine-name
+  - name: run-chaos-4
+    inputs:
+      artifacts:
+      - name: run-chaos-4
+        path: /tmp/chaosengine.yaml
+        raw:
+          data: |
+            apiVersion: litmuschaos.io/v1alpha1
+            kind: ChaosEngine
+            metadata:
+              namespace: litmus
+              labels:
+                context: podtato-head_progressive-degradation
+                app.kubernetes.io/part-of: podtato-head
+                chaos-lab/experiment: pod-network-partition-hat
+              generateName: pod-network-partition-hat-
+            spec:
+              engineState: active
+              chaosServiceAccount: podtato-chaos
+              jobCleanUpPolicy: delete
+              monitoring: false
+              appinfo:
+                appns: podtato-head
+                applabel: app.kubernetes.io/name=podtato-head
+                appkind: deployment
+              experiments:
+              - name: pod-network-partition
+                spec:
+                  components:
+                    env:
+                    - name: TOTAL_CHAOS_DURATION
+                      value: '30'
+                    - name: POLICY_TYPES
+                      value: all
+                    - name: POD_SELECTOR
+                      value: '{''app.kubernetes.io/component'':''podtato-head-hat''}'
+                    - name: NAMESPACE_SELECTOR
+                      value: '{''kubernetes.io/metadata.name'':''podtato-head''}'
+                  probe:
+                  - name: podtato-entry-sot
+                    type: httpProbe
+                    mode: SOT
+                    description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 2s
+                      retry: 3
+                      attempt: 3
+                      stopOnFailure: true
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-continuous
+                    type: httpProbe
+                    mode: Continuous
+                    description: Disponibilité de l'entrée PENDANT l'injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 2
+                      attempt: 2
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-eot
+                    type: httpProbe
+                    mode: EOT
+                    description: Récupération de l'entrée sous 120 s APRÈS injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 24
+                      attempt: 24
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-hat-eot
+                    type: httpProbe
+                    mode: EOT
+                    description: Récupération du microservice hat (via l'entrée) sous 120 s
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 24
+                      attempt: 24
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/hat/hat.svg
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+    metadata:
+      labels:
+        weight: '10'
+    container:
+      image: litmuschaos/litmus-checker:3.30.0
+      args:
+      - -file=/tmp/chaosengine.yaml
+      - -saveName=/tmp/engine-name
+  - name: verify-recovery
+    container:
+      image: alpine/k8s:1.34.1
+      command:
+      - sh
+      - -c
+      args:
+      - set -e; kubectl -n podtato-head rollout status deploy -l app.kubernetes.io/name=podtato-head --timeout=120s; for u in http://podtato-head-entry.podtato-head.svc.cluster.local:9000/ http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/hat/hat.svg
+        http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/left-arm/left-arm.svg http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/left-leg/left-leg.svg http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/right-arm/right-arm.svg
+        http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/right-leg/right-leg.svg; do ok=0; for i in $(seq 1 24); do c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 $u || true);
+        [ "$c" = 200 ] && { ok=1; break; }; sleep 5; done; [ $ok = 1 ] && echo "OK  $u" || { echo "KO  $u"; exit 1; }; done; echo 'Récupération complète validée.'
+  - name: cleanup-chaos-resources
+    container:
+      image: litmuschaos/k8s:3.30.0
+      command:
+      - sh
+      - -c
+      args:
+      - kubectl delete chaosengine -l context=podtato-head_progressive-degradation -n {{workflow.parameters.adminModeNamespace}} --ignore-not-found

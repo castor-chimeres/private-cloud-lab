@@ -1,0 +1,138 @@
+# GÉNÉRÉ par tools/discover_env.py (rendu Helm + cluster) - ne pas modifier à la main.
+generatedBy: tools/discover_env.py
+application:
+  namespace: podtato-head
+  release: podtato-head
+  activeProfileAtDiscovery: resilient
+  appSelector: app.kubernetes.io/name=podtato-head
+  entryURL: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+  partPath: parts/{c}/{c}.svg
+  components:
+    entry:
+      deployment: podtato-head-entry
+      kind: deployment
+      container: podtato-head-entry
+      selector: app.kubernetes.io/component=podtato-head-entry,app.kubernetes.io/instance=podtato-head,app.kubernetes.io/name=podtato-head
+      targetLabel: app.kubernetes.io/component=podtato-head-entry
+      containerPort: 9000
+      service: podtato-head-entry
+      servicePort: 9000
+      replicas:
+        fragile: 1
+        resilient: 2
+      limits:
+        fragile: {}
+        resilient:
+          cpu: 200m
+          memory: 128Mi
+    hat:
+      deployment: podtato-head-hat
+      kind: deployment
+      container: podtato-head-hat
+      selector: app.kubernetes.io/component=podtato-head-hat,app.kubernetes.io/instance=podtato-head,app.kubernetes.io/name=podtato-head
+      targetLabel: app.kubernetes.io/component=podtato-head-hat
+      containerPort: 9000
+      service: podtato-head-hat
+      servicePort: 9001
+      replicas:
+        fragile: 1
+        resilient: 2
+      limits:
+        fragile: {}
+        resilient:
+          cpu: 200m
+          memory: 128Mi
+    left-arm:
+      deployment: podtato-head-left-arm
+      kind: deployment
+      container: podtato-head-left-arm
+      selector: app.kubernetes.io/component=podtato-head-left-arm,app.kubernetes.io/instance=podtato-head,app.kubernetes.io/name=podtato-head
+      targetLabel: app.kubernetes.io/component=podtato-head-left-arm
+      containerPort: 9000
+      service: podtato-head-left-arm
+      servicePort: 9003
+      replicas:
+        fragile: 1
+        resilient: 2
+      limits:
+        fragile: {}
+        resilient:
+          cpu: 200m
+          memory: 128Mi
+    left-leg:
+      deployment: podtato-head-left-leg
+      kind: deployment
+      container: podtato-head-left-leg
+      selector: app.kubernetes.io/component=podtato-head-left-leg,app.kubernetes.io/instance=podtato-head,app.kubernetes.io/name=podtato-head
+      targetLabel: app.kubernetes.io/component=podtato-head-left-leg
+      containerPort: 9000
+      service: podtato-head-left-leg
+      servicePort: 9002
+      replicas:
+        fragile: 1
+        resilient: 2
+      limits:
+        fragile: {}
+        resilient:
+          cpu: 200m
+          memory: 128Mi
+    right-arm:
+      deployment: podtato-head-right-arm
+      kind: deployment
+      container: podtato-head-right-arm
+      selector: app.kubernetes.io/component=podtato-head-right-arm,app.kubernetes.io/instance=podtato-head,app.kubernetes.io/name=podtato-head
+      targetLabel: app.kubernetes.io/component=podtato-head-right-arm
+      containerPort: 9000
+      service: podtato-head-right-arm
+      servicePort: 9005
+      replicas:
+        fragile: 1
+        resilient: 2
+      limits:
+        fragile: {}
+        resilient:
+          cpu: 200m
+          memory: 128Mi
+    right-leg:
+      deployment: podtato-head-right-leg
+      kind: deployment
+      container: podtato-head-right-leg
+      selector: app.kubernetes.io/component=podtato-head-right-leg,app.kubernetes.io/instance=podtato-head,app.kubernetes.io/name=podtato-head
+      targetLabel: app.kubernetes.io/component=podtato-head-right-leg
+      containerPort: 9000
+      service: podtato-head-right-leg
+      servicePort: 9004
+      replicas:
+        fragile: 1
+        resilient: 2
+      limits:
+        fragile: {}
+        resilient:
+          cpu: 200m
+          memory: 128Mi
+cluster:
+  chaosNamespace: litmus
+  containerRuntime: containerd
+  socketPath: /run/containerd/containerd.sock
+  dnsServiceIP: 10.96.0.10
+  topology: multinode
+  workers:
+  - chaos-lab-m02
+  - chaos-lab-m03
+  targetWorker: chaos-lab-m03
+  nodes:
+  - name: chaos-lab
+    role: control-plane
+    cpu: '20'
+    memory: 32698196Ki
+    runtime: containerd://2.3.4
+  - name: chaos-lab-m02
+    role: worker
+    cpu: '20'
+    memory: 32698196Ki
+    runtime: containerd://2.3.4
+  - name: chaos-lab-m03
+    role: worker
+    cpu: '20'
+    memory: 32698196Ki
+    runtime: containerd://2.3.4

@@ -7,16 +7,20 @@ metadata:
     context: podtato-head_node-drain-worker
     app.kubernetes.io/part-of: podtato-head
     chaos-lab/experiment: node-drain-worker
-  annotations:
-    chaos-lab/hypothesis: Le drain du worker chaos-lab-m03 (indisponibilité d'un worker) laisse l'application disponible en profil résilient.
-    chaos-lab/blast-radius: '1 nœud (chaos-lab-m03) : TOUS les pods qui y tournent, y compris la plateforme éventuellement'
-    chaos-lab/max-duration: 240s
   name: node-drain-worker
+  annotations:
+    chaos-lab/hypothesis: Le drain de chaos-lab-m03 reprogramme les pods ailleurs ; l'entrée reste disponible en profil résilient.
+    chaos-lab/max-duration: 60s
+    chaos-lab/usage: définition déclarative (stop) ; exécution via ChaosCenter (expérience podtato-node-drain-worker)
 spec:
   engineState: stop
   chaosServiceAccount: podtato-chaos-node
   jobCleanUpPolicy: retain
   monitoring: false
+  appinfo:
+    appns: ''
+    applabel: ''
+    appkind: ''
   experiments:
   - name: node-drain
     spec:
@@ -30,11 +34,29 @@ spec:
       - name: podtato-entry-sot
         type: httpProbe
         mode: SOT
+        description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
         runProperties:
           probeTimeout: 5s
           interval: 2s
+          retry: 3
+          attempt: 3
+          stopOnFailure: true
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-continuous
+        type: httpProbe
+        mode: Continuous
+        description: Disponibilité de l'entrée PENDANT l'injection
+        runProperties:
+          probeTimeout: 5s
+          interval: 5s
           retry: 2
-          attempt: 1
+          attempt: 2
           stopOnFailure: false
         httpProbe/inputs:
           url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
@@ -46,11 +68,12 @@ spec:
       - name: podtato-entry-eot
         type: httpProbe
         mode: EOT
+        description: Récupération de l'entrée sous 120 s APRÈS injection
         runProperties:
           probeTimeout: 5s
-          interval: 3s
-          retry: 10
-          attempt: 1
+          interval: 5s
+          retry: 24
+          attempt: 24
           stopOnFailure: false
         httpProbe/inputs:
           url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
@@ -59,7 +82,3 @@ spec:
             get:
               criteria: ==
               responseCode: '200'
-  appinfo:
-    appns: ''
-    applabel: ''
-    appkind: ''

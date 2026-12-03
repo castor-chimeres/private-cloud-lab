@@ -1,0 +1,84 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  namespace: litmus
+  labels:
+    context: podtato-head_kubelet-service-kill-worker
+    app.kubernetes.io/part-of: podtato-head
+    chaos-lab/experiment: kubelet-service-kill-worker
+  name: kubelet-service-kill-worker
+  annotations:
+    chaos-lab/hypothesis: L'arrêt du kubelet de chaos-lab-m03 rend le nœud NotReady ; l'application reste disponible et le nœud revient Ready.
+    chaos-lab/max-duration: 60s
+    chaos-lab/usage: définition déclarative (stop) ; exécution via ChaosCenter (expérience podtato-kubelet-service-kill-worker)
+spec:
+  engineState: stop
+  chaosServiceAccount: podtato-chaos-node
+  jobCleanUpPolicy: retain
+  monitoring: false
+  appinfo:
+    appns: ''
+    applabel: ''
+    appkind: ''
+  experiments:
+  - name: kubelet-service-kill
+    spec:
+      components:
+        env:
+        - name: TOTAL_CHAOS_DURATION
+          value: '60'
+        - name: TARGET_NODE
+          value: chaos-lab-m03
+      probe:
+      - name: podtato-entry-sot
+        type: httpProbe
+        mode: SOT
+        description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
+        runProperties:
+          probeTimeout: 5s
+          interval: 2s
+          retry: 3
+          attempt: 3
+          stopOnFailure: true
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-continuous
+        type: httpProbe
+        mode: Continuous
+        description: Disponibilité de l'entrée PENDANT l'injection
+        runProperties:
+          probeTimeout: 5s
+          interval: 5s
+          retry: 2
+          attempt: 2
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-eot
+        type: httpProbe
+        mode: EOT
+        description: Récupération de l'entrée sous 120 s APRÈS injection
+        runProperties:
+          probeTimeout: 5s
+          interval: 5s
+          retry: 24
+          attempt: 24
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'

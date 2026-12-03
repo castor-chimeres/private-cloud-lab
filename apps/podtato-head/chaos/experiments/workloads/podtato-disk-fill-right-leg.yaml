@@ -1,0 +1,190 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: podtato-disk-fill-right-leg
+  namespace: litmus
+  labels:
+    app.kubernetes.io/part-of: podtato-head
+    chaos-lab/managed-by: podtato-chaos-publisher
+    chaos-lab/experiment: disk-fill-right-leg
+    chaos-lab/category: workloads
+    chaos-lab/risk: moyen
+  annotations:
+    chaos-lab/title: Remplissage disque éphémère (right-leg)
+    chaos-lab/description: Le remplissage de 256 Mi du stockage éphémère de `right-leg` n'entraîne pas d'éviction (pas de limite ephemeral-storage).
+    chaos-lab/hypothesis: Le remplissage de 256 Mi du stockage éphémère de `right-leg` n'entraîne pas d'éviction (pas de limite ephemeral-storage).
+    chaos-lab/category: workloads
+    chaos-lab/tags: '["podtato-head", "workloads", "disk-fill", "disque", "stockage"]'
+    chaos-lab/faults: '["disk-fill"]'
+    chaos-lab/infrastructure: chaos-lab-infra (ChaosCenter, namespace litmus)
+    chaos-lab/target-namespace: podtato-head
+    chaos-lab/target-workload: deployment/podtato-head-right-leg
+    chaos-lab/target-kind: deployment
+    chaos-lab/target-selector: app.kubernetes.io/component=podtato-head-right-leg
+    chaos-lab/target-container: podtato-head-right-leg
+    chaos-lab/service-account: podtato-chaos
+    chaos-lab/container-runtime: containerd
+    chaos-lab/socket-path: /run/containerd/containerd.sock
+    chaos-lab/duration: 30s
+    chaos-lab/intensity: 256 Mi écrits dans le stockage éphémère
+    chaos-lab/interval: '-'
+    chaos-lab/affected: 1 conteneur
+    chaos-lab/selection: aléatoire parmi les pods sélectionnés
+    chaos-lab/probes: '["podtato-entry-sot", "podtato-entry-continuous", "podtato-entry-eot", "podtato-right-leg-eot"]'
+    chaos-lab/success-criteria: 'toutes les probes Pass : SOT entry == 200, entry == 200 pendant l''injection, EOT (entry et microservice ciblé) == 200 sous 120 s'
+    chaos-lab/stop-conditions: SOT en échec -> arrêt sans injection (stopOnFailure) ; activeDeadlineSeconds du workflow ; Stop dans ChaosCenter ou `lab.ps1 abort`
+    chaos-lab/cleanup: fichier de remplissage supprimé par le helper en fin d'injection ; éviction éventuelle -> pod recréé
+    chaos-lab/risk: moyen
+    chaos-lab/prerequisites: '["aucun"]'
+    chaos-lab/max-duration: 330s
+    chaos-lab/requires-confirmation: 'false'
+    chaos-lab/verify: '{"pods": ["podtato-head|app.kubernetes.io/component=podtato-head-right-leg|podtato-head-right-leg"], "nodes": []}'
+spec:
+  entrypoint: argowf-chaos
+  onExit: cleanup-chaos-resources
+  serviceAccountName: argo-chaos
+  securityContext:
+    runAsUser: 1000
+    runAsNonRoot: true
+  activeDeadlineSeconds: 330
+  arguments:
+    parameters:
+    - name: adminModeNamespace
+      value: litmus
+    - name: appNamespace
+      value: podtato-head
+  templates:
+  - name: argowf-chaos
+    steps:
+    - - name: run-chaos-1
+        template: run-chaos-1
+  - name: run-chaos-1
+    inputs:
+      artifacts:
+      - name: run-chaos-1
+        path: /tmp/chaosengine.yaml
+        raw:
+          data: |
+            apiVersion: litmuschaos.io/v1alpha1
+            kind: ChaosEngine
+            metadata:
+              namespace: litmus
+              labels:
+                context: podtato-head_disk-fill-right-leg
+                app.kubernetes.io/part-of: podtato-head
+                chaos-lab/experiment: disk-fill-right-leg
+              generateName: disk-fill-right-leg-
+            spec:
+              engineState: active
+              chaosServiceAccount: podtato-chaos
+              jobCleanUpPolicy: delete
+              monitoring: false
+              appinfo:
+                appns: podtato-head
+                applabel: app.kubernetes.io/component=podtato-head-right-leg
+                appkind: deployment
+              experiments:
+              - name: disk-fill
+                spec:
+                  components:
+                    env:
+                    - name: TOTAL_CHAOS_DURATION
+                      value: '30'
+                    - name: EPHEMERAL_STORAGE_MEBIBYTES
+                      value: '256'
+                    - name: DATA_BLOCK_SIZE
+                      value: '256'
+                    - name: PODS_AFFECTED_PERC
+                      value: '50'
+                    - name: TARGET_CONTAINER
+                      value: podtato-head-right-leg
+                    - name: CONTAINER_RUNTIME
+                      value: containerd
+                    - name: SOCKET_PATH
+                      value: /run/containerd/containerd.sock
+                  probe:
+                  - name: podtato-entry-sot
+                    type: httpProbe
+                    mode: SOT
+                    description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 2s
+                      retry: 3
+                      attempt: 3
+                      stopOnFailure: true
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-continuous
+                    type: httpProbe
+                    mode: Continuous
+                    description: Disponibilité de l'entrée PENDANT l'injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 2
+                      attempt: 2
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-eot
+                    type: httpProbe
+                    mode: EOT
+                    description: Récupération de l'entrée sous 120 s APRÈS injection
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 24
+                      attempt: 24
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-right-leg-eot
+                    type: httpProbe
+                    mode: EOT
+                    description: Récupération du microservice right-leg (via l'entrée) sous 120 s
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 5s
+                      retry: 24
+                      attempt: 24
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/right-leg/right-leg.svg
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+    metadata:
+      labels:
+        weight: '10'
+    container:
+      image: litmuschaos/litmus-checker:3.30.0
+      args:
+      - -file=/tmp/chaosengine.yaml
+      - -saveName=/tmp/engine-name
+  - name: cleanup-chaos-resources
+    container:
+      image: litmuschaos/k8s:3.30.0
+      command:
+      - sh
+      - -c
+      args:
+      - kubectl delete chaosengine -l context=podtato-head_disk-fill-right-leg -n {{workflow.parameters.adminModeNamespace}} --ignore-not-found

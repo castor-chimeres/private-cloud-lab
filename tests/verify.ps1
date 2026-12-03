@@ -68,7 +68,14 @@ Test-Step 'gitops: composants Litmus et ressources métier rattachés aux bonnes
     $l = (Invoke-Kubectl @('-n','argocd','get','application','litmus','-o','json') | ConvertFrom-Json).status.resources | Group-Object kind -NoElement
     $p = (Invoke-Kubectl @('-n','argocd','get','application','podtato-head','-o','json') | ConvertFrom-Json).status.resources | Group-Object kind -NoElement
     Assert-True ([bool]($l | Where-Object Name -eq 'StatefulSet')) "MongoDB absent de l'app litmus"
-    Assert-True ([bool]($p | Where-Object Name -eq 'ChaosExperiment')) "ChaosExperiment absent de l'app podtato-head"
+    # catalogue générique -> litmus ; expériences métier -> podtato-head (jamais de définition de fault côté podtato-head)
+    $faultFiles = (Get-ChildItem (Join-Path $Root 'vendor/chaos-charts/faults') -Recurse -Filter 'fault.yaml').Count
+    $lFaults = ($l | Where-Object Name -eq 'ChaosExperiment').Count
+    Assert-True ($lFaults -eq $faultFiles) "ChaosExperiment dans l'app litmus : $lFaults (attendu $faultFiles)"
+    Assert-True (-not ($p | Where-Object Name -eq 'ChaosExperiment')) "Des définitions de faults sont rattachées à podtato-head"
+    $wantWt = (Get-ChildItem (Join-Path $Root 'apps/podtato-head/chaos/experiments') -Recurse -Filter '*.yaml').Count
+    $pWt = ($p | Where-Object Name -eq 'WorkflowTemplate').Count
+    Assert-True ($pWt -eq $wantWt) "WorkflowTemplate dans l'app podtato-head : $pWt (attendu $wantWt)"
     "litmus: $(($l | ForEach-Object {"$($_.Name)=$($_.Count)"}) -join ' ') | podtato-head: $(($p | ForEach-Object {"$($_.Name)=$($_.Count)"}) -join ' ')"
 }
 
@@ -90,14 +97,30 @@ Test-Step 'litmus: ChaosHub local (catalogue vendorisé) disponible' {
     $h = $r.data.listChaosHub | Where-Object { $_.repoURL -like 'git://git-source*' }
     Assert-True ($h -and $h.isAvailable) "ChaosHub local indisponible"
     $expected = (Get-ChildItem (Join-Path $Root 'vendor/chaos-charts/faults') -Recurse -Filter 'fault.yaml').Count
-    "$($h.name) : $($h.totalFaults) fautes (attendu $expected dans vendor/), $($h.totalExperiments) expériences prédéfinies"
+    Assert-True ([int]$h.totalFaults -eq $expected) "ChaosHub : $($h.totalFaults) faults (attendu $expected)"
+    "$($h.name) : $($h.totalFaults) faults (attendu $expected dans vendor/), $($h.totalExperiments) expériences prédéfinies"
 }
-Test-Step 'litmus: workflows Podtato-head publiés et visibles dans ChaosCenter' {
+function Get-ManagedExperiments {
     $p = Get-LitmusProjectId
-    $r = Invoke-LitmusGql 'query($p:ID!){listExperiment(projectID:$p,request:{}){totalNoOfExperiments}}' @{ p = $p }
-    $want = (Get-ChildItem (Join-Path $Root 'apps/podtato-head/chaos/workflows') -Filter '*.yaml').Count
-    Assert-True ($r.data.listExperiment.totalNoOfExperiments -ge $want) "Publiés : $($r.data.listExperiment.totalNoOfExperiments) / attendus $want"
-    "$($r.data.listExperiment.totalNoOfExperiments) expériences publiées (attendu >= $want)"
+    $r = Invoke-LitmusGql 'query($p:ID!){listExperiment(projectID:$p,request:{pagination:{page:0,limit:1000}}){experiments{experimentID name isRemoved tags infra{infraID}}}}' @{ p = $p }
+    return @($r.data.listExperiment.experiments | Where-Object { -not $_.isRemoved -and $_.tags -contains 'managed-by-gitops' })
+}
+Test-Step 'litmus: expériences Podtato-head publiées, associées à la bonne infra, sans doublon' {
+    $want = @(Get-ChildItem (Join-Path $Root 'apps/podtato-head/chaos/experiments') -Recurse -Filter '*.yaml' | ForEach-Object { $_.BaseName })
+    $got = Get-ManagedExperiments
+    $infra = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Invoke-Kubectl @('-n',$ChaosNs,'get','secret','subscriber-secret','-o','jsonpath={.data.INFRA_ID}'))))
+    $missing = $want | Where-Object { $_ -notin $got.experimentID }
+    $wrongInfra = $got | Where-Object { $_.infra.infraID -ne $infra }
+    $dups = $got | Group-Object name | Where-Object Count -gt 1
+    Assert-True (-not $missing) "Absentes de ChaosCenter : $($missing -join ', ')"
+    Assert-True (-not $wrongInfra) "Mauvaise infra : $($wrongInfra.experimentID -join ', ')"
+    Assert-True (-not $dups) "Doublons : $($dups.Name -join ', ')"
+    "$($got.Count) expériences gérées publiées (attendu $($want.Count)), toutes sur l'infra $infra, aucun doublon"
+}
+Test-Step 'litmus: rapport de réconciliation sans erreur (présence + paramétrage relus depuis ChaosCenter)' {
+    $s = (Invoke-Kubectl @('-n',$ChaosNs,'get','cm','podtato-chaos-publish-report','-o','jsonpath={.data.summary\.json}')) | ConvertFrom-Json
+    Assert-True ($s.errors -eq 0 -and $s.present -eq $s.publishable -and $s.'parametrage-conforme' -eq $s.publishable) "Rapport : $($s | ConvertTo-Json -Compress)"
+    "déclarées=$($s.declared) publiables=$($s.publishable) présentes=$($s.present) paramétrage conforme=$($s.'parametrage-conforme') probes=$($s.probes)"
 }
 
 # --- Application ----------------------------------------------------------------------------------------------
@@ -114,14 +137,17 @@ function Get-ChaosRuntimeSnapshot {
     $res = (Invoke-Kubectl @('-n',$ChaosNs,'get','chaosresults.litmuschaos.io','-o','name') -AllowFail) -split "`n" | Where-Object { $_ }
     return [pscustomobject]@{ Workflows = @($wf).Count; ActiveEngines = @($eng).Count; Results = @($res).Count }
 }
-Test-Step 'lifecycle: une synchronisation Argo CD ne déclenche aucune injection' {
+Test-Step 'lifecycle: une synchronisation Argo CD ne déclenche aucune injection ni doublon' {
+    $before = (Get-ManagedExperiments).experimentID | Sort-Object
     $b = Get-ChaosRuntimeSnapshot
     Invoke-ArgoRefresh -Hard
     foreach ($a in 'litmus','podtato-head') { Invoke-Kubectl @('-n','argocd','patch','application',$a,'--type','merge','-p','{"operation":{"sync":{"syncStrategy":{"apply":{"force":false}}}}}') -AllowFail | Out-Null }
     Start-Sleep -Seconds 60
     $a2 = Get-ChaosRuntimeSnapshot
     Assert-True ($b.Workflows -eq $a2.Workflows -and $b.ActiveEngines -eq 0 -and $a2.ActiveEngines -eq 0 -and $b.Results -eq $a2.Results) "Avant: $($b | ConvertTo-Json -Compress) Après: $($a2 | ConvertTo-Json -Compress)"
-    "avant=$($b | ConvertTo-Json -Compress) après=$($a2 | ConvertTo-Json -Compress)"
+    $after = (Get-ManagedExperiments).experimentID | Sort-Object
+    Assert-True ((Compare-Object $before $after).Count -eq 0 -and $after.Count -eq @($after | Select-Object -Unique).Count) "Expériences avant/après sync différentes ou dupliquées"
+    "avant=$($b | ConvertTo-Json -Compress) après=$($a2 | ConvertTo-Json -Compress) ; $($after.Count) expériences, identiques et sans doublon"
 }
 Test-Step 'lifecycle: le self-healing recrée un ChaosEngine supprimé en état stop, sans lancer d''expérience' {
     Invoke-Kubectl @('-n',$ChaosNs,'delete','chaosengine','pod-delete-left-leg','--wait=true') | Out-Null

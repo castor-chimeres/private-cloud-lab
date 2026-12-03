@@ -6,10 +6,29 @@ metadata:
   namespace: litmus
   labels:
     app.kubernetes.io/part-of: podtato-head
+    chaos-lab/role: probe-definitions
 data:
-  podtato-entry-sot: "name: podtato-entry-sot\ntype: httpProbe\nmode: SOT\nrunProperties:\n  probeTimeout: 5s\n  interval: 2s\n  retry: 2\n  attempt: 1\n  stopOnFailure: false\nhttpProbe/inputs:\n  url:\
-    \ http://podtato-head-entry.podtato-head.svc.cluster.local:9000/\n  insecureSkipVerify: false\n  method:\n    get:\n      criteria: ==\n      responseCode: '200'\n"
-  podtato-entry-continuous: "name: podtato-entry-continuous\ntype: httpProbe\nmode: Continuous\nrunProperties:\n  probeTimeout: 5s\n  interval: 3s\n  retry: 2\n  attempt: 1\n  stopOnFailure: false\nhttpProbe/inputs:\n\
-    \  url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/\n  insecureSkipVerify: false\n  method:\n    get:\n      criteria: ==\n      responseCode: '200'\n"
-  podtato-entry-eot: "name: podtato-entry-eot\ntype: httpProbe\nmode: EOT\nrunProperties:\n  probeTimeout: 5s\n  interval: 3s\n  retry: 10\n  attempt: 1\n  stopOnFailure: false\nhttpProbe/inputs:\n  url:\
-    \ http://podtato-head-entry.podtato-head.svc.cluster.local:9000/\n  insecureSkipVerify: false\n  method:\n    get:\n      criteria: ==\n      responseCode: '200'\n"
+  podtato-entry-sot: "name: podtato-entry-sot\ntype: httpProbe\nmode: SOT\ndescription: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience\n  s''arrête sans injecter'\nrunProperties:\n\
+    \  probeTimeout: 5s\n  interval: 2s\n  retry: 3\n  attempt: 3\n  stopOnFailure: true\nhttpProbe/inputs:\n  url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/\n  insecureSkipVerify:\
+    \ false\n  method:\n    get:\n      criteria: ==\n      responseCode: '200'\n"
+  podtato-entry-continuous: "name: podtato-entry-continuous\ntype: httpProbe\nmode: Continuous\ndescription: Disponibilité de l'entrée PENDANT l'injection\nrunProperties:\n  probeTimeout: 5s\n  interval:\
+    \ 5s\n  retry: 2\n  attempt: 2\n  stopOnFailure: false\nhttpProbe/inputs:\n  url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/\n  insecureSkipVerify: false\n  method:\n    get:\n \
+    \     criteria: ==\n      responseCode: '200'\n"
+  podtato-entry-eot: "name: podtato-entry-eot\ntype: httpProbe\nmode: EOT\ndescription: Récupération de l'entrée sous 120 s APRÈS injection\nrunProperties:\n  probeTimeout: 5s\n  interval: 5s\n  retry:\
+    \ 24\n  attempt: 24\n  stopOnFailure: false\nhttpProbe/inputs:\n  url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/\n  insecureSkipVerify: false\n  method:\n    get:\n      criteria:\
+    \ ==\n      responseCode: '200'\n"
+  podtato-hat-eot: "name: podtato-hat-eot\ntype: httpProbe\nmode: EOT\ndescription: Récupération du microservice hat (via l'entrée) sous 120 s\nrunProperties:\n  probeTimeout: 5s\n  interval: 5s\n  retry:\
+    \ 24\n  attempt: 24\n  stopOnFailure: false\nhttpProbe/inputs:\n  url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/hat/hat.svg\n  insecureSkipVerify: false\n  method:\n    get:\n\
+    \      criteria: ==\n      responseCode: '200'\n"
+  podtato-left-arm-eot: "name: podtato-left-arm-eot\ntype: httpProbe\nmode: EOT\ndescription: Récupération du microservice left-arm (via l'entrée) sous 120 s\nrunProperties:\n  probeTimeout: 5s\n  interval:\
+    \ 5s\n  retry: 24\n  attempt: 24\n  stopOnFailure: false\nhttpProbe/inputs:\n  url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/left-arm/left-arm.svg\n  insecureSkipVerify: false\n\
+    \  method:\n    get:\n      criteria: ==\n      responseCode: '200'\n"
+  podtato-left-leg-eot: "name: podtato-left-leg-eot\ntype: httpProbe\nmode: EOT\ndescription: Récupération du microservice left-leg (via l'entrée) sous 120 s\nrunProperties:\n  probeTimeout: 5s\n  interval:\
+    \ 5s\n  retry: 24\n  attempt: 24\n  stopOnFailure: false\nhttpProbe/inputs:\n  url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/left-leg/left-leg.svg\n  insecureSkipVerify: false\n\
+    \  method:\n    get:\n      criteria: ==\n      responseCode: '200'\n"
+  podtato-right-arm-eot: "name: podtato-right-arm-eot\ntype: httpProbe\nmode: EOT\ndescription: Récupération du microservice right-arm (via l'entrée) sous 120 s\nrunProperties:\n  probeTimeout: 5s\n  interval:\
+    \ 5s\n  retry: 24\n  attempt: 24\n  stopOnFailure: false\nhttpProbe/inputs:\n  url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/right-arm/right-arm.svg\n  insecureSkipVerify:\
+    \ false\n  method:\n    get:\n      criteria: ==\n      responseCode: '200'\n"
+  podtato-right-leg-eot: "name: podtato-right-leg-eot\ntype: httpProbe\nmode: EOT\ndescription: Récupération du microservice right-leg (via l'entrée) sous 120 s\nrunProperties:\n  probeTimeout: 5s\n  interval:\
+    \ 5s\n  retry: 24\n  attempt: 24\n  stopOnFailure: false\nhttpProbe/inputs:\n  url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/right-leg/right-leg.svg\n  insecureSkipVerify:\
+    \ false\n  method:\n    get:\n      criteria: ==\n      responseCode: '200'\n"
