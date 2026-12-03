@@ -2,7 +2,8 @@
 #  - Source : dépôt git://git-source/chaos-charts.git = copie de vendor/chaos-charts publiée par `lab.ps1 publish`
 #    (seule transformation : registre d'images scarf -> docker.io, identique à apps/litmus/faults).
 #  - Hook PostSync de l'application `litmus`, idempotent : ajoute le hub s'il manque (addChaosHub),
-#    sinon le resynchronise (syncChaosHub) pour refléter une mise à jour du catalogue vendorisé,
+#    sinon le resynchronise (syncChaosHub) pour refléter une mise à jour du catalogue vendorisé (si la resync
+#    échoue, p. ex. historique réécrit : deleteChaosHub + addChaosHub),
 #    puis vérifie que ChaosCenter expose le nombre de faults attendu (ConfigMap litmus-fault-catalog).
 #  - Dépend du Job litmus-registration (projet ChaosCenter -> ConfigMap litmus-chaos-lab-ids).
 apiVersion: v1
@@ -32,14 +33,27 @@ data:
     done
     [ -n "${TOK:-}" ] || { log "ERREUR login ChaosCenter impossible"; exit 1; }
 
-    HUB_ID=$(gql "$(jq -n --arg p "$PID" '{query:"query($p:ID!){listChaosHub(projectID:$p){id name}}",variables:{p:$p}}')" \
-      | jq -r --arg n "$HUB_NAME" '.data.listChaosHub[]?|select(.name==$n)|.id')
-    if [ -z "$HUB_ID" ]; then
+    list_hub(){ gql "$(jq -n --arg p "$PID" '{query:"query($p:ID!){listChaosHub(projectID:$p){id name}}",variables:{p:$p}}')"       | jq -r --arg n "$HUB_NAME" '.data.listChaosHub[]?|select(.name==$n)|.id'; }
+    add_hub(){
       log "ajout du ChaosHub $HUB_NAME ($HUB_URL)"
       HUB_ID=$(gql "$(jq -n --arg p "$PID" --arg n "$HUB_NAME" --arg u "$HUB_URL" '{query:"mutation($p:ID!,$r:CreateChaosHubRequest!){addChaosHub(projectID:$p,request:$r){id}}",variables:{p:$p,r:{name:$n,description:"Catalogue complet versionne : vendor/chaos-charts (litmuschaos/chaos-charts 3.30.0)",repoURL:$u,repoBranch:"main",isPrivate:false,authType:"NONE",remoteHub:""}}}')" | jq -r '.data.addChaosHub.id // empty')
       [ -n "$HUB_ID" ] || { log "ERREUR addChaosHub"; exit 1; }
+    }
+    HUB_ID=$(list_hub)
+    if [ -z "$HUB_ID" ]; then
+      add_hub
     else
-      log "resynchronisation du ChaosHub $HUB_NAME ($HUB_ID) : $(gql "$(jq -n --arg p "$PID" --arg h "$HUB_ID" '{query:"mutation($p:ID!,$h:ID!){syncChaosHub(id:$h,projectID:$p)}",variables:{p:$p,h:$h}}')" | jq -c '.data.syncChaosHub // .errors')"
+      R=$(gql "$(jq -n --arg p "$PID" --arg h "$HUB_ID" '{query:"mutation($p:ID!,$h:ID!){syncChaosHub(id:$h,projectID:$p)}",variables:{p:$p,h:$h}}')")
+      log "resynchronisation du ChaosHub $HUB_NAME ($HUB_ID) : $(echo "$R" | jq -c '.data.syncChaosHub // .errors')"
+      # Le clone du serveur ne fait que des fast-forward : le dépôt chaos-charts est un commit unique déterministe,
+      # donc tout changement de contenu donne "non-fast-forward update" et le hub resterait figé sur l'ancien catalogue
+      # (observé : clone 9ad689a avec registre scarf, source da6a51b). Repli : suppression puis ré-ajout (API officielle).
+      if echo "$R" | jq -e '.errors' >/dev/null; then
+        log "resynchronisation impossible : suppression et ré-ajout du hub"
+        D=$(gql "$(jq -n --arg p "$PID" --arg h "$HUB_ID" '{query:"mutation($p:ID!,$h:ID!){deleteChaosHub(projectID:$p,hubID:$h)}",variables:{p:$p,h:$h}}')")
+        echo "$D" | jq -e '.data.deleteChaosHub' >/dev/null || { log "ERREUR deleteChaosHub : $(echo "$D" | jq -c .errors)"; exit 1; }
+        add_hub
+      fi
     fi
 
     for i in $(seq 1 24); do
