@@ -62,7 +62,8 @@ data:
         DATA=$(echo "$MANIFEST" | jq -r ".spec.templates[$idx].inputs.artifacts[0].raw.data")
         EJ=$(echo "$DATA" | yq -o=json -I0 -)
         REFS=$(echo "$EJ" | jq -c '[.spec.experiments[0].spec.probe[]|{name:.name,mode:.mode}]')
-        NEW=$(echo "$EJ" | jq -c --arg refs "$REFS" 'del(.spec.experiments[0].spec.probe) | .metadata.annotations.probeRef=$refs')
+        # NB : ChaosCenter retire les '}}' du texte de l'engine -> l'engine doit être republié en YAML (pas en JSON)
+        NEW=$(echo "$EJ" | jq -c --arg refs "$REFS" 'del(.spec.experiments[0].spec.probe) | .metadata.annotations.probeRef=$refs' | yq -P -)
         MANIFEST=$(echo "$MANIFEST" | jq -c --argjson i "$idx" --arg d "$NEW" '.spec.templates[$i].inputs.artifacts[0].raw.data=$d')
       done
       DESC=$(echo "$WJ" | jq -r '.metadata.annotations["chaos-lab/hypothesis"]')
