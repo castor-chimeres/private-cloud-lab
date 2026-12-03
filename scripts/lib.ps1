@@ -262,8 +262,10 @@ function Publish-Source {
     try {
         if (-not (Test-Path (Join-Path $Root '.git'))) { Invoke-Native 'git' @('init','-b','main') | Out-Null }
         Invoke-Native 'git' @('add','-A') | Out-Null
-        $dirty = Invoke-Native 'git' @('status','--porcelain') -Quiet
-        if ($dirty) { Invoke-Native 'git' @('-c','user.name=chaos-lab','-c','user.email=chaos-lab@localhost','commit','-m',$Message) | Out-Null }
+        # Décision sur l'INDEX : le journal du labo est modifié par la journalisation même de `git add`,
+        # `git status` le verrait toujours « modifié » alors que rien n'est indexé (commit vide -> échec).
+        Invoke-Native 'git' @('diff','--cached','--quiet') -AllowFail -Quiet | Out-Null
+        if ($global:LabExit -ne 0) { Invoke-Native 'git' @('-c','user.name=chaos-lab','-c','user.email=chaos-lab@localhost','commit','-m',$Message) | Out-Null }
         Invoke-GitPush 'git://127.0.0.1:19418/chaos-lab.git'
         # catalogue ChaosHub : copie vendorisée -> dépôt chaos-charts.git (commit déterministe : pas de resync inutile)
         $tmp = Join-Path $WorkDir 'hub-push'
