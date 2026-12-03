@@ -1,0 +1,89 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  namespace: litmus
+  labels:
+    context: podtato-head_pod-network-duplication-hat
+    app.kubernetes.io/part-of: podtato-head
+    chaos-lab/experiment: pod-network-duplication-hat
+  annotations:
+    chaos-lab/hypothesis: La duplication de paquets vers `hat` n'a pas d'impact fonctionnel.
+    chaos-lab/blast-radius: 1 pod (hat)
+    chaos-lab/max-duration: 150s
+  name: pod-network-duplication-hat
+spec:
+  engineState: stop
+  chaosServiceAccount: podtato-chaos
+  jobCleanUpPolicy: retain
+  monitoring: false
+  experiments:
+  - name: pod-network-duplication
+    spec:
+      components:
+        env:
+        - name: TOTAL_CHAOS_DURATION
+          value: '45'
+        - name: NETWORK_PACKET_DUPLICATION_PERCENTAGE
+          value: '50'
+        - name: TARGET_CONTAINER
+          value: podtato-head-hat
+        - name: NETWORK_INTERFACE
+          value: eth0
+        - name: CONTAINER_RUNTIME
+          value: containerd
+        - name: SOCKET_PATH
+          value: /run/containerd/containerd.sock
+      probe:
+      - name: podtato-entry-sot
+        type: httpProbe
+        mode: SOT
+        runProperties:
+          probeTimeout: 5s
+          interval: 2s
+          retry: 2
+          attempt: 1
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-continuous
+        type: httpProbe
+        mode: Continuous
+        runProperties:
+          probeTimeout: 5s
+          interval: 3s
+          retry: 2
+          attempt: 1
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-eot
+        type: httpProbe
+        mode: EOT
+        runProperties:
+          probeTimeout: 5s
+          interval: 3s
+          retry: 10
+          attempt: 1
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+  appinfo:
+    appns: podtato-head
+    applabel: app.kubernetes.io/component=podtato-head-hat
+    appkind: deployment

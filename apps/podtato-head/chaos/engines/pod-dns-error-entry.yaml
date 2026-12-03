@@ -1,0 +1,73 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  namespace: litmus
+  labels:
+    context: podtato-head_pod-dns-error-entry
+    app.kubernetes.io/part-of: podtato-head
+    chaos-lab/experiment: pod-dns-error-entry
+  annotations:
+    chaos-lab/hypothesis: Une panne DNS pour `hat` côté `entry` rend l'assemblage incomplet pendant l'injection ; retour à la normale ensuite.
+    chaos-lab/blast-radius: 1 pod (entry), résolution de podtato-head-hat
+    chaos-lab/max-duration: 150s
+  name: pod-dns-error-entry
+spec:
+  engineState: stop
+  chaosServiceAccount: podtato-chaos
+  jobCleanUpPolicy: retain
+  monitoring: false
+  experiments:
+  - name: pod-dns-error
+    spec:
+      components:
+        env:
+        - name: TOTAL_CHAOS_DURATION
+          value: '45'
+        - name: TARGET_HOSTNAMES
+          value: '["podtato-head-hat"]'
+        - name: MATCH_SCHEME
+          value: substring
+        - name: TARGET_CONTAINER
+          value: podtato-head-entry
+        - name: CONTAINER_RUNTIME
+          value: containerd
+        - name: SOCKET_PATH
+          value: /run/containerd/containerd.sock
+      probe:
+      - name: podtato-entry-sot
+        type: httpProbe
+        mode: SOT
+        runProperties:
+          probeTimeout: 5s
+          interval: 2s
+          retry: 2
+          attempt: 1
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-eot
+        type: httpProbe
+        mode: EOT
+        runProperties:
+          probeTimeout: 5s
+          interval: 3s
+          retry: 10
+          attempt: 1
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+  appinfo:
+    appns: podtato-head
+    applabel: app.kubernetes.io/component=podtato-head-entry
+    appkind: deployment

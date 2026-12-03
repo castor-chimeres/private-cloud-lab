@@ -1,0 +1,85 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  namespace: litmus
+  labels:
+    context: podtato-head_pod-delete-hat
+    app.kubernetes.io/part-of: podtato-head
+    chaos-lab/experiment: pod-delete-hat
+  annotations:
+    chaos-lab/hypothesis: Si le pod `hat` est supprimé, l'application reste disponible (profil résilient) ou se rétablit seule (profil fragile).
+    chaos-lab/blast-radius: 1 composant (hat), namespace podtato-head
+    chaos-lab/max-duration: 120s
+  name: pod-delete-hat
+spec:
+  engineState: stop
+  chaosServiceAccount: podtato-chaos
+  jobCleanUpPolicy: retain
+  monitoring: false
+  experiments:
+  - name: pod-delete
+    spec:
+      components:
+        env:
+        - name: TOTAL_CHAOS_DURATION
+          value: '30'
+        - name: CHAOS_INTERVAL
+          value: '10'
+        - name: FORCE
+          value: 'false'
+        - name: PODS_AFFECTED_PERC
+          value: '100'
+      probe:
+      - name: podtato-entry-sot
+        type: httpProbe
+        mode: SOT
+        runProperties:
+          probeTimeout: 5s
+          interval: 2s
+          retry: 2
+          attempt: 1
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-continuous
+        type: httpProbe
+        mode: Continuous
+        runProperties:
+          probeTimeout: 5s
+          interval: 3s
+          retry: 2
+          attempt: 1
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-eot
+        type: httpProbe
+        mode: EOT
+        runProperties:
+          probeTimeout: 5s
+          interval: 3s
+          retry: 10
+          attempt: 1
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+  appinfo:
+    appns: podtato-head
+    applabel: app.kubernetes.io/component=podtato-head-hat
+    appkind: deployment

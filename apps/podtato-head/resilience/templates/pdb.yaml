@@ -1,0 +1,16 @@
+{{- if .Values.resilience.podDisruptionBudgets }}
+{{- range .Values.components }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: podtato-head-{{ . }}
+  labels: {app.kubernetes.io/part-of: podtato-head, chaos-lab/profile: resilient}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: podtato-head
+      app.kubernetes.io/component: podtato-head-{{ . }}
+{{- end }}
+{{- end }}

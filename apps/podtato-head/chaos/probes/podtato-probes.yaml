@@ -1,0 +1,15 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: podtato-probes
+  namespace: litmus
+  labels:
+    app.kubernetes.io/part-of: podtato-head
+data:
+  podtato-entry-sot: "name: podtato-entry-sot\ntype: httpProbe\nmode: SOT\nrunProperties:\n  probeTimeout: 5s\n  interval: 2s\n  retry: 2\n  attempt: 1\n  stopOnFailure: false\nhttpProbe/inputs:\n  url:\
+    \ http://podtato-head-entry.podtato-head.svc.cluster.local:9000/\n  insecureSkipVerify: false\n  method:\n    get:\n      criteria: ==\n      responseCode: '200'\n"
+  podtato-entry-continuous: "name: podtato-entry-continuous\ntype: httpProbe\nmode: Continuous\nrunProperties:\n  probeTimeout: 5s\n  interval: 3s\n  retry: 2\n  attempt: 1\n  stopOnFailure: false\nhttpProbe/inputs:\n\
+    \  url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/\n  insecureSkipVerify: false\n  method:\n    get:\n      criteria: ==\n      responseCode: '200'\n"
+  podtato-entry-eot: "name: podtato-entry-eot\ntype: httpProbe\nmode: EOT\nrunProperties:\n  probeTimeout: 5s\n  interval: 3s\n  retry: 10\n  attempt: 1\n  stopOnFailure: false\nhttpProbe/inputs:\n  url:\
+    \ http://podtato-head-entry.podtato-head.svc.cluster.local:9000/\n  insecureSkipVerify: false\n  method:\n    get:\n      criteria: ==\n      responseCode: '200'\n"

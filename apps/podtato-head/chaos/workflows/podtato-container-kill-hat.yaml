@@ -1,0 +1,148 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: podtato-container-kill-hat
+  namespace: litmus
+  labels:
+    subject: podtato-head_container-kill-hat
+    app.kubernetes.io/part-of: podtato-head
+  annotations:
+    chaos-lab/hypothesis: Le kill du conteneur `hat` est absorbé par le redémarrage kubelet ; le service reste disponible.
+    chaos-lab/blast-radius: 1 conteneur (hat)
+    chaos-lab/max-duration: 120s
+    chaos-lab/stop-condition: Stop ChaosCenter / `lab.ps1 abort`
+    chaos-lab/restoration-check: Probe EOT entry == 200 ; restartCount incrémenté
+    chaos-lab/requires-confirmation: 'false'
+spec:
+  entrypoint: argowf-chaos
+  serviceAccountName: argo-chaos
+  securityContext:
+    runAsUser: 1000
+    runAsNonRoot: true
+  activeDeadlineSeconds: 120
+  arguments:
+    parameters:
+    - name: adminModeNamespace
+      value: litmus
+    - name: appNamespace
+      value: podtato-head
+  templates:
+  - name: argowf-chaos
+    steps:
+    - - name: run-chaos-1
+        template: run-chaos-1
+    - - name: cleanup-chaos-resources
+        template: cleanup-chaos-resources
+  - name: run-chaos-1
+    inputs:
+      artifacts:
+      - name: run-chaos-1
+        path: /tmp/chaosengine.yaml
+        raw:
+          data: |
+            apiVersion: litmuschaos.io/v1alpha1
+            kind: ChaosEngine
+            metadata:
+              namespace: litmus
+              labels:
+                context: podtato-head_container-kill-hat
+                app.kubernetes.io/part-of: podtato-head
+                chaos-lab/experiment: container-kill-hat
+              annotations:
+                chaos-lab/hypothesis: "Le kill du conteneur `hat` est absorb\xE9 par le red\xE9\
+                  marrage kubelet ; le service reste disponible."
+                chaos-lab/blast-radius: 1 conteneur (hat)
+                chaos-lab/max-duration: 120s
+              generateName: container-kill-hat-
+            spec:
+              engineState: active
+              chaosServiceAccount: podtato-chaos
+              jobCleanUpPolicy: retain
+              monitoring: false
+              experiments:
+              - name: container-kill
+                spec:
+                  components:
+                    env:
+                    - name: TOTAL_CHAOS_DURATION
+                      value: '30'
+                    - name: CHAOS_INTERVAL
+                      value: '10'
+                    - name: SIGNAL
+                      value: SIGKILL
+                    - name: TARGET_CONTAINER
+                      value: podtato-head-hat
+                    - name: CONTAINER_RUNTIME
+                      value: containerd
+                    - name: SOCKET_PATH
+                      value: /run/containerd/containerd.sock
+                  probe:
+                  - name: podtato-entry-sot
+                    type: httpProbe
+                    mode: SOT
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 2s
+                      retry: 2
+                      attempt: 1
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-continuous
+                    type: httpProbe
+                    mode: Continuous
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 3s
+                      retry: 2
+                      attempt: 1
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-eot
+                    type: httpProbe
+                    mode: EOT
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 3s
+                      retry: 10
+                      attempt: 1
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+              appinfo:
+                appns: podtato-head
+                applabel: app.kubernetes.io/component=podtato-head-hat
+                appkind: deployment
+    metadata:
+      labels:
+        weight: '10'
+    container:
+      image: litmuschaos/litmus-checker:3.30.0
+      args:
+      - -file=/tmp/chaosengine.yaml
+      - -saveName=/tmp/engine-name
+  - name: cleanup-chaos-resources
+    container:
+      image: litmuschaos/k8s:3.30.0
+      command:
+      - sh
+      - -c
+      args:
+      - kubectl delete chaosengine -l context=podtato-head_container-kill-hat -n {{workflow.parameters.adminModeNamespace}} --ignore-not-found

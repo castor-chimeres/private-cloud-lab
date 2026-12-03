@@ -1,0 +1,65 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  namespace: litmus
+  labels:
+    context: podtato-head_node-drain-worker
+    app.kubernetes.io/part-of: podtato-head
+    chaos-lab/experiment: node-drain-worker
+  annotations:
+    chaos-lab/hypothesis: Le drain du worker chaos-lab-m03 (indisponibilité d'un worker) laisse l'application disponible en profil résilient.
+    chaos-lab/blast-radius: '1 nœud (chaos-lab-m03) : TOUS les pods qui y tournent, y compris la plateforme éventuellement'
+    chaos-lab/max-duration: 240s
+  name: node-drain-worker
+spec:
+  engineState: stop
+  chaosServiceAccount: podtato-chaos-node
+  jobCleanUpPolicy: retain
+  monitoring: false
+  experiments:
+  - name: node-drain
+    spec:
+      components:
+        env:
+        - name: TOTAL_CHAOS_DURATION
+          value: '60'
+        - name: TARGET_NODE
+          value: chaos-lab-m03
+      probe:
+      - name: podtato-entry-sot
+        type: httpProbe
+        mode: SOT
+        runProperties:
+          probeTimeout: 5s
+          interval: 2s
+          retry: 2
+          attempt: 1
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-eot
+        type: httpProbe
+        mode: EOT
+        runProperties:
+          probeTimeout: 5s
+          interval: 3s
+          retry: 10
+          attempt: 1
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+  appinfo:
+    appns: ''
+    applabel: ''
+    appkind: ''

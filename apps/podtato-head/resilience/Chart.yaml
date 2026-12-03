@@ -1,0 +1,4 @@
+apiVersion: v2
+name: podtato-head-resilience
+description: PodDisruptionBudgets et NetworkPolicies de podtato-head, pilotés par le profil actif (fragile/resilient).
+version: 0.1.0

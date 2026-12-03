@@ -1,0 +1,26 @@
+{{- if .Values.resilience.networkPolicies }}
+# Ingress uniquement. Les parties n'acceptent que l'entry (port 9000) ; l'entry accepte le trafic du namespace
+# (générateur de charge) et le trafic externe via port-forward (qui n'est pas filtré : il passe par le kubelet).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: parts-from-entry-only, labels: {chaos-lab/profile: resilient}}
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app.kubernetes.io/name, operator: In, values: [podtato-head]}
+      - {key: app.kubernetes.io/component, operator: NotIn, values: [podtato-head-entry]}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/component: podtato-head-entry}}}]
+      ports: [{port: 9000, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: entry-from-namespace, labels: {chaos-lab/profile: resilient}}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/component: podtato-head-entry}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {}}]
+      ports: [{port: 9000, protocol: TCP}]
+{{- end }}

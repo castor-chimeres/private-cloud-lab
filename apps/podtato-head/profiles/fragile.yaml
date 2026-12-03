@@ -1,0 +1,10 @@
+# Profil FRAGILE : 1 réplique, aucune sonde sur les parties, pas de PDB, pas de NetworkPolicy, pas de requests/limits.
+# Les défaillances sont immédiatement visibles. Activé par `lab.ps1 profile fragile`.
+profile: fragile
+replicaCount: 1
+resources: {}
+probes: {}
+affinity: {}
+resilience:
+  podDisruptionBudgets: false
+  networkPolicies: false

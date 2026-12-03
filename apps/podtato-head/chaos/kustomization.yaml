@@ -1,0 +1,71 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- rbac/rbac.yaml
+- probes/podtato-probes.yaml
+- publisher/publisher.yaml
+- faults/container-kill.yaml
+- faults/node-cpu-hog.yaml
+- faults/node-drain.yaml
+- faults/node-io-stress.yaml
+- faults/node-memory-hog.yaml
+- faults/pod-cpu-hog.yaml
+- faults/pod-delete.yaml
+- faults/pod-dns-error.yaml
+- faults/pod-io-stress.yaml
+- faults/pod-memory-hog.yaml
+- faults/pod-network-corruption.yaml
+- faults/pod-network-duplication.yaml
+- faults/pod-network-latency.yaml
+- faults/pod-network-loss.yaml
+- faults/pod-network-partition.yaml
+- engines/pod-delete-hat.yaml
+- engines/container-kill-hat.yaml
+- engines/pod-cpu-hog-hat.yaml
+- engines/pod-memory-hog-left-arm.yaml
+- engines/pod-io-stress-right-leg.yaml
+- engines/pod-delete-left-leg.yaml
+- engines/pod-network-latency-hat.yaml
+- engines/pod-network-loss-hat.yaml
+- engines/pod-network-corruption-hat.yaml
+- engines/pod-network-duplication-hat.yaml
+- engines/pod-dns-error-entry.yaml
+- engines/pod-network-partition-hat.yaml
+- engines/node-drain-worker.yaml
+- engines/node-cpu-hog-worker.yaml
+- engines/node-memory-hog-worker.yaml
+- engines/node-io-stress-worker.yaml
+commonAnnotations:
+  argocd.argoproj.io/sync-wave: '10'
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+- name: podtato-chaos-workflows
+  namespace: litmus
+  files:
+  - workflows/podtato-pod-delete-hat.yaml
+  - workflows/podtato-container-kill-hat.yaml
+  - workflows/podtato-pod-cpu-hog-hat.yaml
+  - workflows/podtato-pod-memory-hog-left-arm.yaml
+  - workflows/podtato-pod-io-stress-right-leg.yaml
+  - workflows/podtato-pod-delete-left-leg.yaml
+  - workflows/podtato-pod-network-latency-hat.yaml
+  - workflows/podtato-pod-network-loss-hat.yaml
+  - workflows/podtato-pod-network-corruption-hat.yaml
+  - workflows/podtato-pod-network-duplication-hat.yaml
+  - workflows/podtato-pod-dns-error-entry.yaml
+  - workflows/podtato-pod-network-partition-hat.yaml
+  - workflows/podtato-node-drain-worker.yaml
+  - workflows/podtato-node-cpu-hog-worker.yaml
+  - workflows/podtato-node-memory-hog-worker.yaml
+  - workflows/podtato-node-io-stress-worker.yaml
+  - workflows/podtato-chain-delete-then-cpu.yaml
+  - workflows/podtato-parallel-delete-and-latency.yaml
+  - workflows/podtato-progressive-degradation.yaml
+  - workflows/podtato-multi-service-failure.yaml
+  - workflows/podtato-cascade-failure.yaml
+  options:
+    labels:
+      app.kubernetes.io/part-of: podtato-head
+      chaos-lab/role: workflow-definitions

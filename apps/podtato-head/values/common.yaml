@@ -1,0 +1,9 @@
+# Valeurs communes aux deux profils (chart vendorisé vendor/charts/podtato-head 0.2.7).
+# Tags d'images explicites (le chart upstream utilise :latest par défaut).
+images: {repositoryDirname: ghcr.io/podtato-head, pullPolicy: IfNotPresent}
+entry:    {tag: "0.2.7", serviceType: ClusterIP}
+hat:      {tag: "0.2.7"}
+leftLeg:  {tag: "0.2.7"}
+leftArm:  {tag: "0.2.7"}
+rightLeg: {tag: "0.2.7"}
+rightArm: {tag: "0.2.7"}

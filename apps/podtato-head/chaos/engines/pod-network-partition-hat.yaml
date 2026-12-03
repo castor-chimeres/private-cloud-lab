@@ -1,0 +1,69 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  namespace: litmus
+  labels:
+    context: podtato-head_pod-network-partition-hat
+    app.kubernetes.io/part-of: podtato-head
+    chaos-lab/experiment: pod-network-partition-hat
+  annotations:
+    chaos-lab/hypothesis: Une partition réseau isolant `hat` (NetworkPolicy temporaire, appliquée par Calico) est détectée puis levée.
+    chaos-lab/blast-radius: 1 composant (hat) isolé via NetworkPolicy
+    chaos-lab/max-duration: 150s
+  name: pod-network-partition-hat
+spec:
+  engineState: stop
+  chaosServiceAccount: podtato-chaos
+  jobCleanUpPolicy: retain
+  monitoring: false
+  experiments:
+  - name: pod-network-partition
+    spec:
+      components:
+        env:
+        - name: TOTAL_CHAOS_DURATION
+          value: '45'
+        - name: POLICY_TYPES
+          value: all
+        - name: POD_SELECTOR
+          value: '{''app.kubernetes.io/component'':''podtato-head-hat''}'
+        - name: NAMESPACE_SELECTOR
+          value: '{''kubernetes.io/metadata.name'':''podtato-head''}'
+      probe:
+      - name: podtato-entry-sot
+        type: httpProbe
+        mode: SOT
+        runProperties:
+          probeTimeout: 5s
+          interval: 2s
+          retry: 2
+          attempt: 1
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+      - name: podtato-entry-eot
+        type: httpProbe
+        mode: EOT
+        runProperties:
+          probeTimeout: 5s
+          interval: 3s
+          retry: 10
+          attempt: 1
+          stopOnFailure: false
+        httpProbe/inputs:
+          url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+          insecureSkipVerify: false
+          method:
+            get:
+              criteria: ==
+              responseCode: '200'
+  appinfo:
+    appns: podtato-head
+    applabel: app.kubernetes.io/name=podtato-head
+    appkind: deployment

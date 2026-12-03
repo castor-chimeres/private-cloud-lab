@@ -1,0 +1,31 @@
+# Générateur de trafic configurable (observabilité légère : disponibilité, latence, erreurs, dans les logs).
+# Réglages : ConfigMap loadgen-config (RPS, TARGET_URL). Format de log : "ts=<epoch> code=<http> time=<s>".
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: loadgen-config, namespace: podtato-head}
+data:
+  TARGET_URL: http://podtato-head-entry:9000/
+  INTERVAL_SECONDS: "1"
+  TIMEOUT_SECONDS: "2"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: loadgen, namespace: podtato-head, labels: {app.kubernetes.io/name: loadgen, chaos-lab/protected: "true"}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: loadgen}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: loadgen}}
+    spec:
+      containers:
+        - name: loadgen
+          image: curlimages/curl:8.11.1
+          envFrom: [{configMapRef: {name: loadgen-config}}]
+          command: ["sh", "-c"]
+          args:
+            - |
+              while true; do
+                curl -s -o /dev/null -m "$TIMEOUT_SECONDS" -w "ts=$(date +%s) code=%{http_code} time=%{time_total}\n" "$TARGET_URL" || echo "ts=$(date +%s) code=000 time=timeout"
+                sleep "$INTERVAL_SECONDS"
+              done
+          resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {cpu: 50m, memory: 64Mi}}

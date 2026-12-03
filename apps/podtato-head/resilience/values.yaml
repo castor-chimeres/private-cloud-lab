@@ -1,0 +1,2 @@
+resilience: {podDisruptionBudgets: false, networkPolicies: false}
+components: [entry, hat, left-arm, left-leg, right-arm, right-leg]

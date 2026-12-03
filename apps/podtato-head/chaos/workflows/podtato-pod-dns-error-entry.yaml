@@ -1,0 +1,132 @@
+# GÉNÉRÉ par tools/gen_podtato_chaos.py - ne pas modifier à la main.
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: podtato-pod-dns-error-entry
+  namespace: litmus
+  labels:
+    subject: podtato-head_pod-dns-error-entry
+    app.kubernetes.io/part-of: podtato-head
+  annotations:
+    chaos-lab/hypothesis: Une panne DNS pour `hat` côté `entry` rend l'assemblage incomplet pendant l'injection ; retour à la normale ensuite.
+    chaos-lab/blast-radius: 1 pod (entry), résolution de podtato-head-hat
+    chaos-lab/max-duration: 150s
+    chaos-lab/stop-condition: Stop ChaosCenter / `lab.ps1 abort`
+    chaos-lab/restoration-check: Probe EOT entry == 200
+    chaos-lab/requires-confirmation: 'false'
+spec:
+  entrypoint: argowf-chaos
+  serviceAccountName: argo-chaos
+  securityContext:
+    runAsUser: 1000
+    runAsNonRoot: true
+  activeDeadlineSeconds: 150
+  arguments:
+    parameters:
+    - name: adminModeNamespace
+      value: litmus
+    - name: appNamespace
+      value: podtato-head
+  templates:
+  - name: argowf-chaos
+    steps:
+    - - name: run-chaos-1
+        template: run-chaos-1
+    - - name: cleanup-chaos-resources
+        template: cleanup-chaos-resources
+  - name: run-chaos-1
+    inputs:
+      artifacts:
+      - name: run-chaos-1
+        path: /tmp/chaosengine.yaml
+        raw:
+          data: |
+            apiVersion: litmuschaos.io/v1alpha1
+            kind: ChaosEngine
+            metadata:
+              namespace: litmus
+              labels:
+                context: podtato-head_pod-dns-error-entry
+                app.kubernetes.io/part-of: podtato-head
+                chaos-lab/experiment: pod-dns-error-entry
+              annotations:
+                chaos-lab/hypothesis: "Une panne DNS pour `hat` c\xF4t\xE9 `entry` rend l'assemblage\
+                  \ incomplet pendant l'injection ; retour \xE0 la normale ensuite."
+                chaos-lab/blast-radius: "1 pod (entry), r\xE9solution de podtato-head-hat"
+                chaos-lab/max-duration: 150s
+              generateName: pod-dns-error-entry-
+            spec:
+              engineState: active
+              chaosServiceAccount: podtato-chaos
+              jobCleanUpPolicy: retain
+              monitoring: false
+              experiments:
+              - name: pod-dns-error
+                spec:
+                  components:
+                    env:
+                    - name: TOTAL_CHAOS_DURATION
+                      value: '45'
+                    - name: TARGET_HOSTNAMES
+                      value: '["podtato-head-hat"]'
+                    - name: MATCH_SCHEME
+                      value: substring
+                    - name: TARGET_CONTAINER
+                      value: podtato-head-entry
+                    - name: CONTAINER_RUNTIME
+                      value: containerd
+                    - name: SOCKET_PATH
+                      value: /run/containerd/containerd.sock
+                  probe:
+                  - name: podtato-entry-sot
+                    type: httpProbe
+                    mode: SOT
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 2s
+                      retry: 2
+                      attempt: 1
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+                  - name: podtato-entry-eot
+                    type: httpProbe
+                    mode: EOT
+                    runProperties:
+                      probeTimeout: 5s
+                      interval: 3s
+                      retry: 10
+                      attempt: 1
+                      stopOnFailure: false
+                    httpProbe/inputs:
+                      url: http://podtato-head-entry.podtato-head.svc.cluster.local:9000/
+                      insecureSkipVerify: false
+                      method:
+                        get:
+                          criteria: ==
+                          responseCode: '200'
+              appinfo:
+                appns: podtato-head
+                applabel: app.kubernetes.io/component=podtato-head-entry
+                appkind: deployment
+    metadata:
+      labels:
+        weight: '10'
+    container:
+      image: litmuschaos/litmus-checker:3.30.0
+      args:
+      - -file=/tmp/chaosengine.yaml
+      - -saveName=/tmp/engine-name
+  - name: cleanup-chaos-resources
+    container:
+      image: litmuschaos/k8s:3.30.0
+      command:
+      - sh
+      - -c
+      args:
+      - kubectl delete chaosengine -l context=podtato-head_pod-dns-error-entry -n {{workflow.parameters.adminModeNamespace}} --ignore-not-found
