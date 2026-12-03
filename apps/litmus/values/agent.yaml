@@ -1,0 +1,7 @@
+enablePreInstallJob: false
+chaos-operator: {enabled: false}
+chaos-exporter: {enabled: false}
+event-tracker: {enabled: false}
+subscriber: {enabled: false}
+workflow-controller: {enabled: false, crds: {create: false}}
+crds: {create: false}

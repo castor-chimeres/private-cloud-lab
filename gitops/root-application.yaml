@@ -1,0 +1,16 @@
+# Application racine (App of Apps). Seule Application enregistrée par le bootstrap.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: chaos-lab
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  source:
+    repoURL: git://git-source.git-source.svc.cluster.local:9418/chaos-lab.git
+    targetRevision: main
+    path: gitops/applications
+  destination: {server: https://kubernetes.default.svc, namespace: argocd}
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}

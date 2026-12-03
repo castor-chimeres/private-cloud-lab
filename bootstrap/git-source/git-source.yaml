@@ -1,0 +1,48 @@
+# Source Git locale du laboratoire (bootstrap, hors Argo CD -> pas de dépendance circulaire).
+# Sert le dépôt via git:// (lecture seule côté Argo CD ; le push est fait par `lab.ps1 publish` via port-forward).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: git-source
+  labels: {app.kubernetes.io/part-of: chaos-lab-bootstrap}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: git-data, namespace: git-source}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: git-source, namespace: git-source, labels: {app: git-source}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: git-source}}
+  template:
+    metadata: {labels: {app: git-source}}
+    spec:
+      containers:
+        - name: git-daemon
+          image: alpine/git:2.47.2
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              apk add --no-cache git-daemon >/dev/null
+              [ -d /data/chaos-lab.git ] || git init --bare --initial-branch=main /data/chaos-lab.git
+              git config --global --add safe.directory '*'
+              exec git daemon --base-path=/data --export-all --enable=receive-pack --reuseaddr --verbose --port=9418
+          ports: [{containerPort: 9418, name: git}]
+          volumeMounts: [{name: data, mountPath: /data}]
+          readinessProbe: {tcpSocket: {port: 9418}, periodSeconds: 3}
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 256Mi}}
+      volumes: [{name: data, persistentVolumeClaim: {claimName: git-data}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: git-source, namespace: git-source}
+spec:
+  selector: {app: git-source}
+  ports: [{name: git, port: 9418, targetPort: 9418}]

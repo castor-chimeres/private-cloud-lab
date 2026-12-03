@@ -1,0 +1,31 @@
+# Valeurs Argo CD (chart vendorisé vendor/charts/argo-cd @ 10.20.4 / Argo CD v3.6.4).
+# Utilisées à l'identique par le bootstrap (helm install) ET par l'Application `argocd` (auto-gestion).
+global:
+  domain: localhost
+crds:
+  install: true
+  keep: true            # les CRD Argo CD survivent à une désinstallation accidentelle
+dex: {enabled: false}
+notifications: {enabled: false}
+redis-ha: {enabled: false}
+redis: {enabled: true}
+configs:
+  params:
+    server.insecure: false           # https://localhost:8443 (certificat auto-signé)
+  cm:
+    # Tracking par annotation : évite tout conflit avec app.kubernetes.io/instance (Helm, Litmus).
+    application.resourceTrackingMethod: annotation
+    timeout.reconciliation: 120s
+    # Exclusions CONTRÔLÉES (liste explicite). Rien de Litmus/Chaos n'est exclu : ChaosEngine,
+    # ChaosResult, Workflow... restent visibles dans Argo CD (cf. docs/architecture/lifecycle.md).
+    resource.exclusions: |
+      - apiGroups: ["", "discovery.k8s.io"]
+        kinds: ["Endpoints", "EndpointSlice"]
+      - apiGroups: ["coordination.k8s.io"]
+        kinds: ["Lease"]
+server:
+  resources: {requests: {cpu: 50m, memory: 128Mi}}
+controller:
+  resources: {requests: {cpu: 100m, memory: 256Mi}}
+repoServer:
+  resources: {requests: {cpu: 50m, memory: 128Mi}}
