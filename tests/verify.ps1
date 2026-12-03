@@ -91,6 +91,18 @@ Test-Step 'litmus: Chaos Infrastructure connectée et active' {
     $i = $r.data.listInfras.infras | Where-Object { $_.isActive -and $_.isInfraConfirmed }
     Assert-True ([bool]$i) "Aucune infra active/confirmée"; "$($i[0].name) : active, confirmée"
 }
+Test-Step 'litmus: workflow-controller démarré après sa configuration (instanceID pris en compte)' {
+    # Argo 3.3 lit instanceID au démarrage seulement : sinon les workflows de ChaosCenter restent sans statut.
+    $cm = Invoke-Kubectl @('-n','litmus','get','cm','workflow-controller-configmap','-o','json') -Quiet | ConvertFrom-Json
+    $cmTime = @($cm.metadata.creationTimestamp) + @($cm.metadata.managedFields | ForEach-Object { $_.time }) | Where-Object { $_ } |
+        ForEach-Object { [datetime]::Parse($_).ToUniversalTime() } | Sort-Object | Select-Object -Last 1
+    $pods = (Invoke-Kubectl @('-n','litmus','get','pods','-l','app=workflow-controller,app.kubernetes.io/instance=litmus-agent','-o','json') -Quiet | ConvertFrom-Json).items
+    Assert-True ($pods.Count -ge 1) "workflow-controller absent"
+    $started = $pods | ForEach-Object { $_.status.containerStatuses[0].state.running.startedAt } | Where-Object { $_ } |
+        ForEach-Object { [datetime]::Parse($_).ToUniversalTime() } | Sort-Object | Select-Object -First 1
+    Assert-True ($null -ne $started -and $started -ge $cmTime) "workflow-controller démarré ($started) avant sa ConfigMap ($cmTime) : supprimer son pod"
+    "instanceID $($cm.data.instanceID), contrôleur démarré $started >= config $cmTime"
+}
 Test-Step 'litmus: ChaosHub local (catalogue vendorisé) disponible' {
     $p = Get-LitmusProjectId
     $r = Invoke-LitmusGql 'query($p:ID!){listChaosHub(projectID:$p){name repoURL isAvailable totalFaults totalExperiments}}' @{ p = $p }

@@ -1,0 +1,131 @@
+{
+ "experiment": "podtato-chain-delete-then-cpu",
+ "profile": "resilient",
+ "environment": "Windows 11 + Docker Desktop, minikube chaos-lab (3 nœuds containerd), Litmus 3.30.0",
+ "trigger": "runChaosExperiment (équivalent du bouton Run de ChaosCenter, aucun paramètre modifié)",
+ "start": "2026-12-03T19:27:02.799186+00:00",
+ "end": "2026-12-03T19:31:37.166390+00:00",
+ "durationSeconds": 274,
+ "workflow": {
+  "name": "podtato-chain-delete-then-cpu-1796326022807",
+  "phase": "Succeeded",
+  "nodes": [
+   "[0]=Succeeded",
+   "[1]=Succeeded",
+   "podtato-chain-delete-then-cpu-1796326022807.onExit=Succeeded",
+   "podtato-chain-delete-then-cpu-1796326022807=Succeeded",
+   "run-chaos-1=Succeeded",
+   "run-chaos-2=Succeeded"
+  ]
+ },
+ "chaosCenterRun": {
+  "experimentRunID": "eaa33f0b-a5ea-44c8-91ef-f3fde38a48c3",
+  "phase": "Completed",
+  "resiliencyScore": 100,
+  "updatedAt": "1796326295962"
+ },
+ "chaosResults": [
+  {
+   "name": "pod-cpu-hog-hat-vn7tc-pod-cpu-hog",
+   "fault": "pod-cpu-hog",
+   "phase": "Completed",
+   "verdict": "Pass",
+   "probeSuccessPercentage": "100",
+   "failStep": null,
+   "probes": [
+    {
+     "name": "podtato-entry-sot",
+     "mode": "SOT",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/ did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    },
+    {
+     "name": "podtato-entry-continuous",
+     "mode": "Continuous",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/ did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    },
+    {
+     "name": "podtato-entry-eot",
+     "mode": "EOT",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/ did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    },
+    {
+     "name": "podtato-hat-eot",
+     "mode": "EOT",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/hat/hat.svg did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    }
+   ]
+  },
+  {
+   "name": "pod-delete-hat-crgw2-pod-delete",
+   "fault": "pod-delete",
+   "phase": "Completed",
+   "verdict": "Pass",
+   "probeSuccessPercentage": "100",
+   "failStep": null,
+   "probes": [
+    {
+     "name": "podtato-entry-sot",
+     "mode": "SOT",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/ did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    },
+    {
+     "name": "podtato-entry-continuous",
+     "mode": "Continuous",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/ did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    },
+    {
+     "name": "podtato-entry-eot",
+     "mode": "EOT",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/ did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    },
+    {
+     "name": "podtato-hat-eot",
+     "mode": "EOT",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/hat/hat.svg did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    }
+   ]
+  }
+ ],
+ "loadgenHttpCodes": {
+  "200": 284
+ },
+ "runtimeTimeline": [
+  "19:27:03 pod d'exécution apparu : podtato-chain-delete-then-cpu-1796326022807-3004256657",
+  "19:27:08 pod d'exécution apparu : pod-delete-hat-crgw2-runner",
+  "19:29:14 pod d'exécution apparu : podtato-chain-delete-then-cpu-1796326022807-4003356069",
+  "19:29:20 pod d'exécution apparu : pod-cpu-hog-hat-vn7tc-runner",
+  "19:29:35 pod d'exécution apparu : pod-cpu-hog-helper-zdbmm",
+  "19:31:26 pod d'exécution apparu : podtato-chain-delete-then-cpu-1796326022807-3103625704"
+ ],
+ "leftoversAfter30s": {
+  "pods": [],
+  "engines": [],
+  "networkpolicies": [],
+  "notReadyDeployments": []
+ },
+ "cleanupOK": true
+}

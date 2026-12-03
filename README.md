@@ -24,10 +24,10 @@ Toutes les commandes : `.\lab.ps1 help`. Topologie (1 ou 3 nœuds), CPU, mémoir
 |---|---|
 | `bootstrap/` | Source Git locale (`git-source`) ; minikube/Calico pilotés par `lab.ps1` |
 | `gitops/` | AppProjects, application racine `chaos-lab`, Applications `argocd`, `litmus`, `podtato-head` |
-| `apps/litmus/` | values plateforme/agent, namespace, Job d'enregistrement idempotent |
-| `apps/podtato-head/` | values + profils (fragile/résilient), chart `resilience` (PDB/NetworkPolicy), trafic, `chaos/` (fautes, engines, RBAC, probes, workflows, publisher) |
+| `apps/litmus/` | capacités génériques : values plateforme/agent (`values/`), namespace et Job d'enregistrement idempotent (`manifests/`), **catalogue complet des 53 faults** en `ChaosExperiment` (`faults/<catégorie>/`, généré), configuration du ChaosHub local (`chaoshub/`) |
+| `apps/podtato-head/` | values + profils (fragile/résilient), chart `resilience` (PDB/NetworkPolicy), trafic, `chaos/` : scénarios propres à l'application — `environment.yaml` (paramètres découverts), `experiments/{workloads,network,infrastructure,composed}` (42 `WorkflowTemplate`), `engines/`, `probes/`, `rbac/`, `publisher/` (réconciliation vers ChaosCenter) |
 | `vendor/` | charts, catalogue `chaos-charts` 3.30.0, Calico, patch identifié — **ne pas éditer** |
-| `tools/` | générateurs (`gen_podtato_chaos.py`, `gen_inventory.py`, `gen_lock.py`) |
+| `tools/` | découverte (`discover_env.py`), générateurs (`gen_litmus_catalog.py`, `gen_podtato_chaos.py`, `gen_inventory.py`, `gen_lock.py`), exécution avec preuves (`e2e_run.py`, `record_validation.py`) |
 | `docs/` | architecture, ADR, inventaire des fautes, runbooks, dépannage |
 | `reports/` | rapports `verify`, preuves d'exécution (`evidence/`), `validation.json` |
 

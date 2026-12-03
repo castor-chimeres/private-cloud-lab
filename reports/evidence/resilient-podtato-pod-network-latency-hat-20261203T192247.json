@@ -1,0 +1,85 @@
+{
+ "experiment": "podtato-pod-network-latency-hat",
+ "profile": "resilient",
+ "environment": "Windows 11 + Docker Desktop, minikube chaos-lab (3 nœuds containerd), Litmus 3.30.0",
+ "trigger": "runChaosExperiment (équivalent du bouton Run de ChaosCenter, aucun paramètre modifié)",
+ "start": "2026-12-03T19:22:47.037529+00:00",
+ "end": "2026-12-03T19:26:12.645647+00:00",
+ "durationSeconds": 205,
+ "workflow": {
+  "name": "podtato-pod-network-latency-hat-1796325767044",
+  "phase": "Succeeded",
+  "nodes": [
+   "[0]=Succeeded",
+   "podtato-pod-network-latency-hat-1796325767044.onExit=Succeeded",
+   "podtato-pod-network-latency-hat-1796325767044=Succeeded",
+   "run-chaos-1=Succeeded"
+  ]
+ },
+ "chaosCenterRun": {
+  "experimentRunID": "7a67cb78-c74d-4f8b-83ab-c457daceecfd",
+  "phase": "Completed",
+  "resiliencyScore": 100,
+  "updatedAt": "1796325968224"
+ },
+ "chaosResults": [
+  {
+   "name": "pod-network-latency-hat-zzhcb-pod-network-latency",
+   "fault": "pod-network-latency",
+   "phase": "Completed",
+   "verdict": "Pass",
+   "probeSuccessPercentage": "100",
+   "failStep": null,
+   "probes": [
+    {
+     "name": "podtato-entry-sot",
+     "mode": "SOT",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/ did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    },
+    {
+     "name": "podtato-entry-continuous",
+     "mode": "Continuous",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/ did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    },
+    {
+     "name": "podtato-entry-eot",
+     "mode": "EOT",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/ did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    },
+    {
+     "name": "podtato-hat-eot",
+     "mode": "EOT",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/hat/hat.svg did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    }
+   ]
+  }
+ ],
+ "loadgenHttpCodes": {
+  "200": 217
+ },
+ "runtimeTimeline": [
+  "19:22:47 pod d'exécution apparu : podtato-pod-network-latency-hat-1796325767044-3632433576",
+  "19:22:52 pod d'exécution apparu : pod-network-latency-hat-zzhcb-runner",
+  "19:23:18 pod d'exécution apparu : pod-network-latency-helper-rw86jp",
+  "19:26:02 pod d'exécution apparu : podtato-pod-network-latency-hat-1796325767044-3350368613"
+ ],
+ "leftoversAfter30s": {
+  "pods": [],
+  "engines": [],
+  "networkpolicies": [],
+  "notReadyDeployments": []
+ },
+ "cleanupOK": true
+}

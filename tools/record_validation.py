@@ -6,7 +6,7 @@ import glob, json, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 out = {}
 for f in sorted(glob.glob(os.path.join(ROOT, "reports/evidence/*.json"))):
-    d = json.load(open(f))
+    d = json.load(open(f, encoding="utf-8"))
     for r in d.get("chaosResults", []):
         fault = r.get("fault")
         if not fault: continue
@@ -15,5 +15,5 @@ for f in sorted(glob.glob(os.path.join(ROOT, "reports/evidence/*.json"))):
         e["evidence"].append({"file": os.path.relpath(f, ROOT), "profile": d["profile"], "experiment": d["experiment"], "verdict": r.get("verdict"), "phase": r.get("phase"), "probeSuccessPercentage": r.get("probeSuccessPercentage")})
         if ok: e["status"] = "testé"
 for k, v in out.items(): v["evidence"] = v["evidence"][-6:]
-json.dump(out, open(os.path.join(ROOT, "reports/validation.json"), "w"), indent=1, ensure_ascii=False)
+json.dump(out, open(os.path.join(ROOT, "reports/validation.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
 print({k: v["status"] for k, v in out.items()})

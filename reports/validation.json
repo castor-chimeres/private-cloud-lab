@@ -3,7 +3,7 @@
   "status": "testé",
   "evidence": [
    {
-    "file": "reports/evidence/fragile-podtato-pod-delete-hat.json",
+    "file": "reports\\evidence\\fragile-podtato-pod-delete-hat.json",
     "profile": "fragile",
     "experiment": "podtato-pod-delete-hat",
     "verdict": "Fail",
@@ -11,7 +11,7 @@
     "probeSuccessPercentage": "66"
    },
    {
-    "file": "reports/evidence/resilient-podtato-chain-delete-then-cpu.json",
+    "file": "reports\\evidence\\resilient-podtato-chain-delete-then-cpu-20261203T192702.json",
     "profile": "resilient",
     "experiment": "podtato-chain-delete-then-cpu",
     "verdict": "Pass",
@@ -19,7 +19,23 @@
     "probeSuccessPercentage": "100"
    },
    {
-    "file": "reports/evidence/resilient-podtato-pod-delete-hat.json",
+    "file": "reports\\evidence\\resilient-podtato-chain-delete-then-cpu.json",
+    "profile": "resilient",
+    "experiment": "podtato-chain-delete-then-cpu",
+    "verdict": "Pass",
+    "phase": "Completed",
+    "probeSuccessPercentage": "100"
+   },
+   {
+    "file": "reports\\evidence\\resilient-podtato-pod-delete-hat-20261203T191407.json",
+    "profile": "resilient",
+    "experiment": "podtato-pod-delete-hat",
+    "verdict": "Pass",
+    "phase": "Completed",
+    "probeSuccessPercentage": "100"
+   },
+   {
+    "file": "reports\\evidence\\resilient-podtato-pod-delete-hat.json",
     "profile": "resilient",
     "experiment": "podtato-pod-delete-hat",
     "verdict": "Pass",
@@ -32,7 +48,7 @@
   "status": "testé",
   "evidence": [
    {
-    "file": "reports/evidence/resilient-podtato-chain-delete-then-cpu.json",
+    "file": "reports\\evidence\\resilient-podtato-chain-delete-then-cpu-20261203T192702.json",
     "profile": "resilient",
     "experiment": "podtato-chain-delete-then-cpu",
     "verdict": "Pass",
@@ -40,7 +56,15 @@
     "probeSuccessPercentage": "100"
    },
    {
-    "file": "reports/evidence/resilient-podtato-pod-cpu-hog-hat.json",
+    "file": "reports\\evidence\\resilient-podtato-chain-delete-then-cpu.json",
+    "profile": "resilient",
+    "experiment": "podtato-chain-delete-then-cpu",
+    "verdict": "Pass",
+    "phase": "Completed",
+    "probeSuccessPercentage": "100"
+   },
+   {
+    "file": "reports\\evidence\\resilient-podtato-pod-cpu-hog-hat.json",
     "profile": "resilient",
     "experiment": "podtato-pod-cpu-hog-hat",
     "verdict": "Pass",
@@ -53,7 +77,15 @@
   "status": "testé",
   "evidence": [
    {
-    "file": "reports/evidence/resilient-podtato-pod-network-latency-hat.json",
+    "file": "reports\\evidence\\resilient-podtato-pod-network-latency-hat-20261203T192247.json",
+    "profile": "resilient",
+    "experiment": "podtato-pod-network-latency-hat",
+    "verdict": "Pass",
+    "phase": "Completed",
+    "probeSuccessPercentage": "100"
+   },
+   {
+    "file": "reports\\evidence\\resilient-podtato-pod-network-latency-hat.json",
     "profile": "resilient",
     "experiment": "podtato-pod-network-latency-hat",
     "verdict": "Fail",

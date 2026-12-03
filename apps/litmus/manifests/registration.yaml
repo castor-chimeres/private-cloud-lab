@@ -18,6 +18,10 @@ rules:
   - apiGroups: [""]
     resources: [configmaps, secrets]
     verbs: [get, list, create, update, patch]
+  # resync du workflow-controller : il lit son instanceID uniquement au démarrage
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, delete]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -38,6 +42,21 @@ data:
     set -euo pipefail
     AUTH=http://litmus-auth-server-service:9003
     GQL=http://litmus-server-service:9002/query
+    # Le workflow-controller (Argo 3.3) lit instanceID UNIQUEMENT au démarrage : démarré avant l'écriture de
+    # workflow-controller-configmap, il ignore tous les workflows de l'infra (observé : "Get configmaps 404" puis
+    # workflow sans statut). Redémarrage si le pod est plus ancien que la dernière écriture de la ConfigMap.
+    WFC_SELECTOR=app=workflow-controller,app.kubernetes.io/instance=litmus-agent
+    resync_controller(){
+      local cm pod
+      cm=$(kubectl get cm workflow-controller-configmap -o json 2>/dev/null | jq -r '[.metadata.creationTimestamp, (.metadata.managedFields[]?.time // empty)] | max') || return 0
+      pod=$(kubectl get pods -l "$WFC_SELECTOR" -o json             | jq -r '[.items[] | select(.metadata.deletionTimestamp == null) | .status.containerStatuses[]?.state.running.startedAt // empty] | min // empty')
+      if [ -n "$cm" ] && [ -n "$pod" ] && [[ "$pod" < "$cm" ]]; then
+        log "workflow-controller démarré ($pod) avant sa configuration ($cm) : redémarrage"
+        kubectl delete pod -l "$WFC_SELECTOR" --wait=false  # pas de rollout restart : pas d'écart Argo CD
+      else
+        log "workflow-controller à jour (pod $pod, config $cm)"
+      fi
+    }
     REFERER='http://litmus-frontend-service.litmus.svc.cluster.local:9091/'
     PROJECT_NAME=${PROJECT_NAME:-chaos-lab}; ENV_ID=${ENV_ID:-chaos-lab-env}; INFRA_NAME=${INFRA_NAME:-chaos-lab-infra}
     log(){ echo "[$(date -u +%FT%TZ)] $*"; }
@@ -81,7 +100,7 @@ data:
     if kubectl get secret subscriber-secret >/dev/null 2>&1; then
       EXISTING=$(kubectl get secret subscriber-secret -o jsonpath='{.data.INFRA_ID}' | base64 -d)
       OK=$(gql "$(jq -n --arg p "$PID" '{query:"query($p:ID!){listInfras(projectID:$p){infras{infraID name}}}",variables:{p:$p}}')" | jq -r --arg i "$EXISTING" '.data.listInfras.infras[]?|select(.infraID==$i)|.infraID')
-      if [ -n "$OK" ]; then log "infra $EXISTING déjà enregistrée : rien à faire"; exit 0; fi
+      if [ -n "$OK" ]; then log "infra $EXISTING déjà enregistrée"; resync_controller; exit 0; fi
       log "subscriber-secret orphelin (infra inconnue de ChaosCenter) : ré-enregistrement"
     fi
     # nettoie d'éventuelles infras homonymes laissées par une tentative interrompue
@@ -103,6 +122,7 @@ data:
     pick ConfigMap subscriber-config \
       | jq -c '.data.SERVER_ADDR="http://litmus-server-service.litmus.svc.cluster.local:9002/query"' | kubectl apply -f -
     log "infra enregistrée : $INFRA_ID"
+    resync_controller
 ---
 apiVersion: batch/v1
 kind: Job

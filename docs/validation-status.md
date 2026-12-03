@@ -1,5 +1,25 @@
 # Statut de validation (preuves réelles uniquement)
 
+## Windows 11 + Docker Desktop — 2026-12-03 (catalogue générique / expériences préconfigurées, ADR-0013)
+Environnement : Windows 11, Docker Desktop (WSL2), minikube `chaos-lab` 3 nœuds containerd, Calico, Litmus 3.30.0.
+
+| Élément | Résultat | Preuve |
+|---|---|---|
+| `lab.ps1 install` complet (après correctifs git-source / publication) | apps Synced/Healthy | `reports/logs/lab-20261203.log` |
+| Catalogue amont | 53 faults vendorisées → 53 `ChaosExperiment` dans l'app `litmus`, 0 dans `podtato-head` ; ChaosHub local : 53 faults | `verify`, `listChaosFaults` |
+| Faults Kubernetes natives | 31 ; 26 exploitées, 5 non applicables justifiées (images sans shell ×2, runtime containerd sans service docker, node-restart/poweroff : accès SSH requis et nœud minikube non récupérable) | `docs/inventory/podtato-experiments.md` |
+| Expériences générées / publiées | 42 / 42 (32 unitaires, 10 composées), infra `chaos-lab-infra`, 0 doublon, paramétrage relu conforme, 8 probes | rapport `podtato-chaos-publish-report` |
+| Idempotence | sync 1 : 21 créées + 21 mises à jour ; sync 2 : 42 inchangées ; aucune injection (workflows/engines actifs/ChaosResult/runners 0→0) | `reports/evidence/reconciliation-sync2-20261203.json` |
+| `podtato-pod-delete-hat` (application, résilient) | Pass, probes 100 %, score 100, loadgen 462×200, nettoyage OK | `reports/evidence/resilient-podtato-pod-delete-hat-20261203T191407.json` |
+| `podtato-pod-network-latency-hat` (réseau, 200 ms) | Pass, probes 100 %, score 100, loadgen 217×200, nettoyage OK — `tc netem` fonctionne sous le noyau WSL2 | `reports/evidence/resilient-podtato-pod-network-latency-hat-20261203T192247.json` |
+| `podtato-chain-delete-then-cpu` (workflow composé) | 2 étapes Pass, probes 100 %, score 100, loadgen 284×200, nettoyage OK | `reports/evidence/resilient-podtato-chain-delete-then-cpu-20261203T192702.json` |
+
+Défaut découvert pendant ces tests et corrigé : workflow-controller démarré avant `workflow-controller-configmap` → instanceID vide → workflows ChaosCenter jamais pris en charge (aucune exécution possible sur une installation neuve). Correction : le Job `litmus-registration` redémarre le contrôleur si nécessaire ; nouveau test `verify`.
+
+Non testé sous Windows : les 39 autres expériences, dont **toutes les expériences nœud** (confirmation explicite requise), le profil fragile, `lab.ps1 verify` complet après ces modifications, le redémarrage `stop/start` du laboratoire.
+
+## Linux — campagne initiale
+
 Environnement de validation : **Linux** (Ubuntu, noyau 6.8, Docker 29.9, minikube 1.39, 3 nœuds containerd, Calico 3.31.7), 2026-12-03. **Pas Windows.**
 
 ## Validé par exécution réelle

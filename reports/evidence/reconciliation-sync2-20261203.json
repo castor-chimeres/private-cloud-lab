@@ -1,0 +1,343 @@
+{
+ "steps": [
+  "1. attente de ChaosCenter (auth + GraphQL)",
+  "5. résolution des identifiants internes (projet, infrastructure)",
+  "2. attente de la connexion de la Chaos Infrastructure",
+  "3. vérification de la disponibilité de Podtato-head",
+  "4. vérification des paramètres réels de l'environnement (42 expériences déclarées)",
+  "6. création / mise à jour des probes",
+  "7. création / mise à jour des expériences",
+  "8. vérification de la présence dans ChaosCenter",
+  "9. vérification du paramétrage (manifest relu depuis ChaosCenter)",
+  "10. rapport de réconciliation"
+ ],
+ "experiments": {
+  "podtato-cascade-failure": {
+   "status": "inchangée",
+   "sha": "37e6239242785b23",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-chain-delete-then-cpu": {
+   "status": "inchangée",
+   "sha": "3e62f9d9f3bae212",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-container-kill-hat": {
+   "status": "inchangée",
+   "sha": "cdf85dc0fb97c9c6",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-cpu-memory-simultaneous": {
+   "status": "inchangée",
+   "sha": "a5121116c2efd169",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-disk-fill-right-leg": {
+   "status": "inchangée",
+   "sha": "277c7becce41f720",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-dns-latency-entry": {
+   "status": "inchangée",
+   "sha": "2a8ff84270e0db9e",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-entry-failure": {
+   "status": "inchangée",
+   "sha": "adf03103b2b9712a",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-inter-service-latency-entry-hat": {
+   "status": "inchangée",
+   "sha": "7ec31565b82d6d56",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-kubelet-service-kill-worker": {
+   "status": "inchangée",
+   "sha": "ee1bca957092a04e",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-microservice-failure-right-arm": {
+   "status": "inchangée",
+   "sha": "01204d2205e8e08d",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-multi-service-failure": {
+   "status": "inchangée",
+   "sha": "197cd91f970110a6",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-network-then-pod-delete": {
+   "status": "inchangée",
+   "sha": "8922e1f7a0e78d1c",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-node-cpu-hog-worker": {
+   "status": "inchangée",
+   "sha": "97af037975b4f7bc",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-node-drain-worker": {
+   "status": "inchangée",
+   "sha": "3631d03ea3969a57",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-node-io-stress-worker": {
+   "status": "inchangée",
+   "sha": "49e013e62e5d2390",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-node-memory-hog-worker": {
+   "status": "inchangée",
+   "sha": "7d6e6d30354022b2",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-node-taint-worker": {
+   "status": "inchangée",
+   "sha": "b24ec4ec7ed5f311",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-parallel-delete-and-latency": {
+   "status": "inchangée",
+   "sha": "b68fe8384ae2ca6d",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-autoscaler-hat": {
+   "status": "inchangée",
+   "sha": "0206ff1a9afa15b6",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-cpu-hog-hat": {
+   "status": "inchangée",
+   "sha": "675f42e97f9e67fe",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-delete-hat": {
+   "status": "inchangée",
+   "sha": "771963ffea59db8c",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-delete-left-leg": {
+   "status": "inchangée",
+   "sha": "026048f2e79a990e",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-delete-multi": {
+   "status": "inchangée",
+   "sha": "9fc9660b1d45b741",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-dns-error-entry": {
+   "status": "inchangée",
+   "sha": "03c87296e5fde6fa",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-dns-spoof-entry": {
+   "status": "inchangée",
+   "sha": "d5f8389a7dc23bf1",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-http-latency-hat": {
+   "status": "inchangée",
+   "sha": "da9e4f5bc99b383a",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-http-modify-body-hat": {
+   "status": "inchangée",
+   "sha": "83274d25d118d47a",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-http-modify-header-hat": {
+   "status": "inchangée",
+   "sha": "b3cbb5d57331b7b8",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-http-reset-peer-hat": {
+   "status": "inchangée",
+   "sha": "853bc4c4eb0a5aa6",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-http-status-code-hat": {
+   "status": "inchangée",
+   "sha": "eb4ec3479e49f8f0",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-io-stress-right-leg": {
+   "status": "inchangée",
+   "sha": "fd518f1d8aacbdff",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-memory-hog-left-arm": {
+   "status": "inchangée",
+   "sha": "764ac097c1b3e20f",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-network-corruption-hat": {
+   "status": "inchangée",
+   "sha": "2f4f79ba37b38f09",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-network-duplication-hat": {
+   "status": "inchangée",
+   "sha": "8b36e9e86a5b55f6",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-network-latency-hat": {
+   "status": "inchangée",
+   "sha": "a50cbcc3929a7b8c",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-network-loss-hat": {
+   "status": "inchangée",
+   "sha": "bcb83cc263b179ea",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-network-partition-hat": {
+   "status": "inchangée",
+   "sha": "a9e04358353fd698",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-pod-network-rate-limit-hat": {
+   "status": "inchangée",
+   "sha": "92374fcbfa889eb4",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-progressive-degradation": {
+   "status": "inchangée",
+   "sha": "f7e5faac506b0087",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-recovery-validation": {
+   "status": "inchangée",
+   "sha": "e596315a789189ab",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-resilience-benchmark": {
+   "status": "inchangée",
+   "sha": "a5f5251548ab28b1",
+   "present": true,
+   "parametrage": "conforme"
+  },
+  "podtato-sequential-microservice-deletion": {
+   "status": "inchangée",
+   "sha": "9a0109ad596bfcb4",
+   "present": true,
+   "parametrage": "conforme"
+  }
+ },
+ "probes": {
+  "podtato-entry-continuous": "inchangée",
+  "podtato-entry-eot": "inchangée",
+  "podtato-entry-sot": "inchangée",
+  "podtato-hat-eot": "inchangée",
+  "podtato-left-arm-eot": "inchangée",
+  "podtato-left-leg-eot": "inchangée",
+  "podtato-right-arm-eot": "inchangée",
+  "podtato-right-leg-eot": "inchangée"
+ },
+ "orphans": [],
+ "errors": [],
+ "projectID": "ff51ca99-1932-46de-af38-430c704bfbe9",
+ "infraID": "af90f716-ce67-4e88-ad4e-f0d0a18d34d2",
+ "duplicates": [],
+ "summary": {
+  "declared": 42,
+  "publishable": 42,
+  "statuses": {
+   "inchangée": 42
+  },
+  "present": 42,
+  "parametrage-conforme": 42,
+  "probes": 8,
+  "orphansRemoved": 0,
+  "duplicates": 0,
+  "faultsUpstream": "53",
+  "faultDefinitionsInstalled": 53,
+  "errors": 0
+ },
+ "context": {
+  "environment": "Windows 11 + Docker Desktop, minikube chaos-lab 3 nœuds containerd, Litmus 3.30.0",
+  "date": "2026-12-03",
+  "sync1": {
+   "time": "19:12:16Z",
+   "statuses": {
+    "créée": 21,
+    "mise-à-jour": 21
+   },
+   "present": 42,
+   "parametrage-conforme": 42,
+   "duplicates": 0,
+   "errors": 0
+  },
+  "sync2": {
+   "time": "19:12:48Z",
+   "trigger": "operation.sync initiée par verify-idempotence",
+   "statuses": {
+    "inchangée": 42
+   },
+   "duplicates": 0,
+   "errors": 0
+  },
+  "runtimeBeforeAfterSync2": {
+   "before": {
+    "workflows": 0,
+    "activeEngines": 0,
+    "chaosResults": 0,
+    "runners": 0
+   },
+   "after": {
+    "workflows": 0,
+    "activeEngines": 0,
+    "chaosResults": 0,
+    "runners": 0
+   }
+  },
+  "api": {
+   "listExperiment.totalNoOfExperiments": 42,
+   "duplicates": [],
+   "infras": [
+    "chaos-lab-infra"
+   ]
+  }
+ }
+}

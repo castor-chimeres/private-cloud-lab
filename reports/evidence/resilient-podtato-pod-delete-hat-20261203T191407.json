@@ -1,0 +1,88 @@
+{
+ "experiment": "podtato-pod-delete-hat",
+ "profile": "resilient",
+ "environment": "Windows 11 + Docker Desktop, minikube chaos-lab (3 nœuds containerd), Litmus 3.30.0",
+ "trigger": "runChaosExperiment (équivalent du bouton Run de ChaosCenter, aucun paramètre modifié)",
+ "start": "2026-12-03T19:14:07.235988+00:00",
+ "end": "2026-12-03T19:21:40.755529+00:00",
+ "durationSeconds": 453,
+ "workflow": {
+  "name": "podtato-pod-delete-hat-1796325247244",
+  "phase": "Succeeded",
+  "nodes": [
+   "[0]=Succeeded",
+   "podtato-pod-delete-hat-1796325247244.onExit=Succeeded",
+   "podtato-pod-delete-hat-1796325247244=Succeeded",
+   "run-chaos-1=Succeeded"
+  ]
+ },
+ "chaosCenterRun": {
+  "experimentRunID": "3f7d19f1-1757-43b1-90e0-9da83b0e427c",
+  "phase": "Completed",
+  "resiliencyScore": 100,
+  "updatedAt": "1796325697666"
+ },
+ "chaosResults": [
+  {
+   "name": "pod-delete-hat-x9v7j-pod-delete",
+   "fault": "pod-delete",
+   "phase": "Completed",
+   "verdict": "Pass",
+   "probeSuccessPercentage": "100",
+   "failStep": null,
+   "probes": [
+    {
+     "name": "podtato-entry-sot",
+     "mode": "SOT",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/ did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    },
+    {
+     "name": "podtato-entry-continuous",
+     "mode": "Continuous",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/ did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    },
+    {
+     "name": "podtato-entry-eot",
+     "mode": "EOT",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/ did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    },
+    {
+     "name": "podtato-hat-eot",
+     "mode": "EOT",
+     "status": {
+      "description": "The URL http://podtato-head-entry.podtato-head.svc.cluster.local:9000/parts/hat/hat.svg did respond with correct status code. Actual code: '200'. Expected code: '200'",
+      "verdict": "Passed"
+     }
+    }
+   ]
+  }
+ ],
+ "loadgenHttpCodes": {
+  "200": 462
+ },
+ "runtimeTimeline": [
+  "19:17:42 pod d'exécution apparu : podtato-pod-delete-hat-1796325247244-1582866439",
+  "19:18:09 pod d'exécution apparu : pod-delete-hat-x9v7j-runner",
+  "19:21:19 pod d'exécution apparu : podtato-pod-delete-hat-1796325247244-2123377718"
+ ],
+ "leftoversAfter30s": {
+  "pods": [],
+  "engines": [],
+  "networkpolicies": [],
+  "notReadyDeployments": []
+ },
+ "cleanupOK": true,
+ "notes": [
+  "Recalcul : l'engine `pod-delete-hat` relevé à l'origine est l'engine statique Git (engineState=stop, tracking Argo CD), pas un reste d'exécution ; e2e_run.py corrigé en conséquence.",
+  "Le workflow est resté sans statut de 19:14:07 à 19:17:41 : workflow-controller démarré avant sa ConfigMap (instanceID absent). Pod du contrôleur supprimé à 19:17:36 ; correction durable dans le Job litmus-registration. Durée d'injection réelle ≈ 19:17:41–19:21:40."
+ ]
+}
