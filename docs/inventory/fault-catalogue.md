@@ -4,7 +4,7 @@ Généré par `tools/gen_inventory.py` (`lab.ps1 inventory`) depuis `vendor/chao
 
 Légende : **testé** = exécuté avec succès dans le labo ; **testé-échec** = exécuté, hypothèse réfutée ou erreur (voir preuve) ; **compatible-non-testé** ; **conditionnel** = infrastructure/accès supplémentaire requis ; **non-applicable** = cible absente du labo (la faute reste dans le catalogue et visible dans ChaosCenter).
 
-Synthèse : compatible-non-testé = 26, conditionnel = 11, non-applicable = 16 — total 53 fautes.
+Synthèse : compatible-non-testé = 23, conditionnel = 11, non-applicable = 16, testé = 3 — total 53 fautes.
 
 | Faute | Catégorie | Cible | Risque | Privilèges | Compatibilité labo | Validation | Prérequis / note |
 |---|---|---|---|---|---|---|---|
@@ -35,8 +35,8 @@ Synthèse : compatible-non-testé = 26, conditionnel = 11, non-applicable = 16 �
 | node-taint | kubernetes | nœud | élevé | cluster-scope | compatible | compatible-non-testé | accès aux nœuds (ClusterRole) |
 | pod-autoscaler | kubernetes | nœud | élevé | cluster-scope | compatible | compatible-non-testé | accès aux nœuds (ClusterRole) |
 | pod-cpu-hog-exec | kubernetes | pod/workload | moyen | namespace | compatible | compatible-non-testé | - |
-| pod-cpu-hog | kubernetes | pod/workload | moyen | namespace | compatible | compatible-non-testé | socket runtime containerd (/run/containerd/containerd.sock) |
-| pod-delete | kubernetes | pod/workload | faible | namespace | compatible | compatible-non-testé | - |
+| pod-cpu-hog | kubernetes | pod/workload | moyen | namespace | compatible | testé | socket runtime containerd (/run/containerd/containerd.sock) |
+| pod-delete | kubernetes | pod/workload | faible | namespace | compatible | testé | - |
 | pod-dns-error | kubernetes | pod/workload | moyen | namespace | compatible | compatible-non-testé | socket runtime containerd (/run/containerd/containerd.sock) |
 | pod-dns-spoof | kubernetes | pod/workload | moyen | namespace | compatible | compatible-non-testé | socket runtime containerd (/run/containerd/containerd.sock) |
 | pod-http-latency | kubernetes | pod/workload | moyen | namespace | compatible | compatible-non-testé | socket runtime containerd (/run/containerd/containerd.sock) |
@@ -49,7 +49,7 @@ Synthèse : compatible-non-testé = 26, conditionnel = 11, non-applicable = 16 �
 | pod-memory-hog | kubernetes | pod/workload | moyen | namespace | compatible | compatible-non-testé | socket runtime containerd (/run/containerd/containerd.sock) |
 | pod-network-corruption | kubernetes | pod/workload | moyen | namespace | compatible | compatible-non-testé | socket runtime containerd (/run/containerd/containerd.sock) |
 | pod-network-duplication | kubernetes | pod/workload | moyen | namespace | compatible | compatible-non-testé | socket runtime containerd (/run/containerd/containerd.sock) |
-| pod-network-latency | kubernetes | pod/workload | moyen | namespace | compatible | compatible-non-testé | socket runtime containerd (/run/containerd/containerd.sock) |
+| pod-network-latency | kubernetes | pod/workload | moyen | namespace | compatible | testé | socket runtime containerd (/run/containerd/containerd.sock) |
 | pod-network-loss | kubernetes | pod/workload | moyen | namespace | compatible | compatible-non-testé | socket runtime containerd (/run/containerd/containerd.sock) |
 | pod-network-partition | kubernetes | pod/workload | élevé | namespace | compatible | compatible-non-testé | - |
 | pod-network-rate-limit | kubernetes | pod/workload | moyen | namespace | compatible | compatible-non-testé | socket runtime containerd (/run/containerd/containerd.sock) |

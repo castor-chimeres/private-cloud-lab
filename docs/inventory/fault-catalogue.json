@@ -1056,8 +1056,25 @@
   "risk": "moyen",
   "compatibility": "compatible",
   "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
-  "evidence": null,
+  "validation": "testé",
+  "evidence": [
+   {
+    "file": "reports/evidence/resilient-podtato-chain-delete-then-cpu.json",
+    "profile": "resilient",
+    "experiment": "podtato-chain-delete-then-cpu",
+    "verdict": "Pass",
+    "phase": "Completed",
+    "probeSuccessPercentage": "100"
+   },
+   {
+    "file": "reports/evidence/resilient-podtato-pod-cpu-hog-hat.json",
+    "profile": "resilient",
+    "experiment": "podtato-pod-cpu-hog-hat",
+    "verdict": "Pass",
+    "phase": "Completed",
+    "probeSuccessPercentage": "100"
+   }
+  ],
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
    "CONTAINER_RUNTIME",
@@ -1100,8 +1117,33 @@
   "risk": "faible",
   "compatibility": "compatible",
   "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
-  "evidence": null,
+  "validation": "testé",
+  "evidence": [
+   {
+    "file": "reports/evidence/fragile-podtato-pod-delete-hat.json",
+    "profile": "fragile",
+    "experiment": "podtato-pod-delete-hat",
+    "verdict": "Fail",
+    "phase": "Completed_With_Probe_Failure",
+    "probeSuccessPercentage": "66"
+   },
+   {
+    "file": "reports/evidence/resilient-podtato-chain-delete-then-cpu.json",
+    "profile": "resilient",
+    "experiment": "podtato-chain-delete-then-cpu",
+    "verdict": "Pass",
+    "phase": "Completed",
+    "probeSuccessPercentage": "100"
+   },
+   {
+    "file": "reports/evidence/resilient-podtato-pod-delete-hat.json",
+    "profile": "resilient",
+    "experiment": "podtato-pod-delete-hat",
+    "verdict": "Pass",
+    "phase": "Completed",
+    "probeSuccessPercentage": "100"
+   }
+  ],
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
    "CHAOS_INTERVAL",
@@ -1704,8 +1746,17 @@
   "risk": "moyen",
   "compatibility": "compatible",
   "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
-  "evidence": null,
+  "validation": "testé",
+  "evidence": [
+   {
+    "file": "reports/evidence/resilient-podtato-pod-network-latency-hat.json",
+    "profile": "resilient",
+    "experiment": "podtato-pod-network-latency-hat",
+    "verdict": "Fail",
+    "phase": "Completed_With_Probe_Failure",
+    "probeSuccessPercentage": "66"
+   }
+  ],
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
    "CONTAINER_RUNTIME",

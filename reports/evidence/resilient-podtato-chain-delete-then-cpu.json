@@ -1,0 +1,57 @@
+{
+  "experiment": "podtato-chain-delete-then-cpu",
+  "profile": "resilient",
+  "workflow": "Succeeded",
+  "durationSeconds": 277,
+  "chaosResults": [
+    {
+      "name": "pod-cpu-hog-hat-gbwbt-pod-cpu-hog",
+      "fault": "pod-cpu-hog",
+      "verdict": "Pass",
+      "phase": "Completed",
+      "probeSuccessPercentage": "100",
+      "probes": [
+        {
+          "name": "podtato-entry-sot",
+          "mode": "SOT",
+          "verdict": "Passed"
+        },
+        {
+          "name": "podtato-entry-continuous",
+          "mode": "Continuous",
+          "verdict": "Passed"
+        },
+        {
+          "name": "podtato-entry-eot",
+          "mode": "EOT",
+          "verdict": "Passed"
+        }
+      ]
+    },
+    {
+      "name": "pod-delete-hat-gn8jk-pod-delete",
+      "fault": "pod-delete",
+      "verdict": "Pass",
+      "phase": "Completed",
+      "probeSuccessPercentage": "100",
+      "probes": [
+        {
+          "name": "podtato-entry-sot",
+          "mode": "SOT",
+          "verdict": "Passed"
+        },
+        {
+          "name": "podtato-entry-continuous",
+          "mode": "Continuous",
+          "verdict": "Passed"
+        },
+        {
+          "name": "podtato-entry-eot",
+          "mode": "EOT",
+          "verdict": "Passed"
+        }
+      ]
+    }
+  ],
+  "runnerOrHelperLeftAfterCleanup": ""
+}

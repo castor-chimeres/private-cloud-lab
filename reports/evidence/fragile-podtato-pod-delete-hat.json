@@ -1,0 +1,31 @@
+{
+  "experiment": "podtato-pod-delete-hat",
+  "profile": "fragile",
+  "workflow": "n/a (relevé du ChaosResult)",
+  "chaosResults": [
+    {
+      "name": "pod-delete-hat-4dq7j-pod-delete",
+      "fault": "pod-delete",
+      "verdict": "Fail",
+      "phase": "Completed_With_Probe_Failure",
+      "probeSuccessPercentage": "66",
+      "probes": [
+        {
+          "name": "podtato-entry-sot",
+          "mode": "SOT",
+          "verdict": "Passed"
+        },
+        {
+          "name": "podtato-entry-continuous",
+          "mode": "Continuous",
+          "verdict": "Failed"
+        },
+        {
+          "name": "podtato-entry-eot",
+          "mode": "EOT",
+          "verdict": "Passed"
+        }
+      ]
+    }
+  ]
+}

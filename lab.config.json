@@ -1,0 +1,7 @@
+{
+  "Topology": "auto",
+  "Cpus": 4,
+  "MemoryMb": 6144,
+  "DiskSize": "30g",
+  "KubernetesVersion": "v1.34.0"
+}

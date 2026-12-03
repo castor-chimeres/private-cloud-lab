@@ -18,6 +18,23 @@ configs:
     timeout.reconciliation: 120s
     # Exclusions CONTRÔLÉES (liste explicite). Rien de Litmus/Chaos n'est exclu : ChaosEngine,
     # ChaosResult, Workflow... restent visibles dans Argo CD (cf. docs/architecture/lifecycle.md).
+    # ChaosEngine : `stop` = définition déclarative au repos (Healthy) ; `active` = injection en cours (Progressing).
+    resource.customizations.health.litmuschaos.io_ChaosEngine: |
+      hs = {}
+      if obj.spec ~= nil and obj.spec.engineState == "active" then
+        local st = obj.status and obj.status.engineStatus or ""
+        if st == "completed" then
+          hs.status = "Healthy"; hs.message = "injection terminée"
+        else
+          hs.status = "Progressing"; hs.message = "injection en cours (" .. st .. ")"
+        end
+      else
+        hs.status = "Healthy"; hs.message = "engine arrêté (définition déclarative, déclenchement manuel)"
+      end
+      return hs
+    # ChaosExperiment : définition de faute, Healthy dès qu'elle existe.
+    resource.customizations.health.litmuschaos.io_ChaosExperiment: |
+      return { status = "Healthy", message = "définition de faute installée" }
     resource.exclusions: |
       - apiGroups: ["", "discovery.k8s.io"]
         kinds: ["Endpoints", "EndpointSlice"]

@@ -1,0 +1,33 @@
+{
+  "experiment": "podtato-pod-network-latency-hat",
+  "profile": "resilient",
+  "workflow": "Succeeded",
+  "durationSeconds": 204,
+  "chaosResults": [
+    {
+      "name": "pod-network-latency-hat-4ztvt-pod-network-latency",
+      "fault": "pod-network-latency",
+      "verdict": "Fail",
+      "phase": "Completed_With_Probe_Failure",
+      "probeSuccessPercentage": "66",
+      "probes": [
+        {
+          "name": "podtato-entry-sot",
+          "mode": "SOT",
+          "verdict": "Failed"
+        },
+        {
+          "name": "podtato-entry-continuous",
+          "mode": "Continuous",
+          "verdict": "Passed"
+        },
+        {
+          "name": "podtato-entry-eot",
+          "mode": "EOT",
+          "verdict": "Passed"
+        }
+      ]
+    }
+  ],
+  "runnerOrHelperLeftAfterCleanup": ""
+}

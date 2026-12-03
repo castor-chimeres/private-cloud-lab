@@ -1,6 +1,6 @@
 # Bibliothèque commune de lab.ps1 (dot-sourcée). PowerShell 5.1+ / 7+. Aucun secret n'est écrit dans Git :
 # les secrets générés vivent dans .work/secrets.json (ignoré par Git).
-Set-StrictMode -Version Latest
+# (pas de Set-StrictMode : l'accès à des propriétés absentes du JSON de kubectl doit rester tolérant)
 
 $script:Root        = Split-Path -Parent $PSScriptRoot
 $script:WorkDir     = Join-Path $Root '.work'
@@ -44,10 +44,16 @@ function Test-Tool { param([string]$Name) return [bool](Get-Command $Name -Error
 function Invoke-Native {
     param([string]$File, [string[]]$Arguments = @(), [switch]$AllowFail, [switch]$Quiet)
     $env:KUBECONFIG = $Kubeconfig
-    $out = & $File @Arguments 2>&1
+    # PowerShell 5.1 transforme stderr natif en erreur terminante sous 'Stop' : on neutralise localement.
+    $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $out = & $File @Arguments 2>&1 | ForEach-Object { "$_" } } finally { $ErrorActionPreference = $prevEap }
     $code = $LASTEXITCODE
+    $global:LabExit = $code
     if (-not $Quiet) { Add-Content -Path (Join-Path $LogDir ("lab-{0}.log" -f (Get-Date -Format 'yyyyMMdd'))) -Value ("`$ $File $($Arguments -join ' ')`n$($out -join "`n")") -ErrorAction SilentlyContinue }
-    if ($code -ne 0 -and -not $AllowFail) { Stop-Lab "Échec ($code) : $File $($Arguments -join ' ')`n$($out -join "`n")" }
+    if ($code -ne 0 -and -not $AllowFail) {
+        $safe = ($Arguments -join ' ') -replace '--from-literal=([^=\s]+)=\S+', '--from-literal=$1=***'   # jamais de secret dans les logs
+        Stop-Lab "Échec ($code) : $File $safe`n$($out -join "`n")"
+    }
     return ($out -join "`n")
 }
 

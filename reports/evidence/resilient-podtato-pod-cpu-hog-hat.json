@@ -1,0 +1,33 @@
+{
+  "experiment": "podtato-pod-cpu-hog-hat",
+  "profile": "resilient",
+  "workflow": "Succeeded",
+  "durationSeconds": 204,
+  "chaosResults": [
+    {
+      "name": "pod-cpu-hog-hat-zhrhh-pod-cpu-hog",
+      "fault": "pod-cpu-hog",
+      "verdict": "Pass",
+      "phase": "Completed",
+      "probeSuccessPercentage": "100",
+      "probes": [
+        {
+          "name": "podtato-entry-sot",
+          "mode": "SOT",
+          "verdict": "Passed"
+        },
+        {
+          "name": "podtato-entry-continuous",
+          "mode": "Continuous",
+          "verdict": "Passed"
+        },
+        {
+          "name": "podtato-entry-eot",
+          "mode": "EOT",
+          "verdict": "Passed"
+        }
+      ]
+    }
+  ],
+  "runnerOrHelperLeftAfterCleanup": ""
+}

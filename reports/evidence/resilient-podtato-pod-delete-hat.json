@@ -1,0 +1,31 @@
+{
+  "experiment": "podtato-pod-delete-hat",
+  "profile": "resilient",
+  "workflow": "n/a (relevé du ChaosResult)",
+  "chaosResults": [
+    {
+      "name": "pod-delete-hat-wpx5q-pod-delete",
+      "fault": "pod-delete",
+      "verdict": "Pass",
+      "phase": "Completed",
+      "probeSuccessPercentage": "100",
+      "probes": [
+        {
+          "name": "podtato-entry-sot",
+          "mode": "SOT",
+          "verdict": "Passed"
+        },
+        {
+          "name": "podtato-entry-continuous",
+          "mode": "Continuous",
+          "verdict": "Passed"
+        },
+        {
+          "name": "podtato-entry-eot",
+          "mode": "EOT",
+          "verdict": "Passed"
+        }
+      ]
+    }
+  ]
+}
