@@ -1,0 +1,130 @@
+# Enregistrement déclaratif et idempotent de la Chaos Infrastructure dans ChaosCenter.
+#  - crée le projet `chaos-lab` et l'environnement `chaos-lab-env` s'ils n'existent pas (API officielle) ;
+#  - enregistre l'infra (mutation GraphQL registerInfra, mécanisme officiel de ChaosCenter) ;
+#  - écrit UNIQUEMENT l'identité dynamique de l'infra : Secret subscriber-secret, ConfigMaps subscriber-config
+#    et workflow-controller-configmap (ownership : ce Job ; tout le reste vient du chart litmus-agent via Argo CD).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: litmus-registrar
+  annotations: {argocd.argoproj.io/sync-wave: "-1"}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: litmus-registrar
+  annotations: {argocd.argoproj.io/sync-wave: "-1"}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, secrets]
+    verbs: [get, list, create, update, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: litmus-registrar
+  annotations: {argocd.argoproj.io/sync-wave: "-1"}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: litmus-registrar}
+subjects: [{kind: ServiceAccount, name: litmus-registrar, namespace: litmus}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litmus-registration-script
+  annotations: {argocd.argoproj.io/sync-wave: "-1"}
+data:
+  register.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    AUTH=http://litmus-auth-server-service:9003
+    GQL=http://litmus-server-service:9002/query
+    REFERER='http://litmus-frontend-service.litmus.svc.cluster.local:9091/'
+    PROJECT_NAME=${PROJECT_NAME:-chaos-lab}; ENV_ID=${ENV_ID:-chaos-lab-env}; INFRA_NAME=${INFRA_NAME:-chaos-lab-infra}
+    log(){ echo "[$(date -u +%FT%TZ)] $*"; }
+    login(){ curl -s -X POST $AUTH/login -H 'Content-Type: application/json' \
+      -d "$(jq -n --arg u "$1" --arg p "$2" '{username:$u,password:$p}')" | jq -r '.accessToken // empty'; }
+    gql(){ curl -s $GQL -H "Authorization: Bearer $TOK" -H "Referer: $REFERER" -H 'Content-Type: application/json' -d "$1"; }
+
+    log "attente de l'API d'authentification..."
+    for i in $(seq 1 120); do curl -sf -o /dev/null $AUTH/status && break; sleep 5; done
+    log "attente du serveur GraphQL..."
+    for i in $(seq 1 120); do curl -s -o /dev/null $GQL && break; sleep 5; done
+
+    TOK=$(login "$LITMUS_USERNAME" "$LITMUS_PASSWORD")
+    if [ -z "$TOK" ]; then
+      log "mot de passe final refusé : première initialisation, rotation du mot de passe initial"
+      TOK0=$(login "$ADMIN_USERNAME" "$ADMIN_PASSWORD"); [ -n "$TOK0" ] || { log "ERREUR login impossible"; exit 1; }
+      curl -s -X POST $AUTH/update/password -H "Authorization: Bearer $TOK0" -H 'Content-Type: application/json' \
+        -d "$(jq -n --arg u "$ADMIN_USERNAME" --arg o "$ADMIN_PASSWORD" --arg n "$LITMUS_PASSWORD" '{username:$u,oldPassword:$o,newPassword:$n}')" | jq -c .
+      TOK=$(login "$LITMUS_USERNAME" "$LITMUS_PASSWORD"); [ -n "$TOK" ] || { log "ERREUR login final impossible"; exit 1; }
+    fi
+
+    PID=$(curl -s $AUTH/list_projects -H "Authorization: Bearer $TOK" | jq -r --arg n "$PROJECT_NAME" '.data.projects[]?|select(.name==$n)|.projectID')
+    if [ -z "$PID" ]; then
+      log "création du projet $PROJECT_NAME"
+      curl -s -X POST $AUTH/create_project -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' -d "{\"projectName\":\"$PROJECT_NAME\"}" >/dev/null
+      PID=$(curl -s $AUTH/list_projects -H "Authorization: Bearer $TOK" | jq -r --arg n "$PROJECT_NAME" '.data.projects[]?|select(.name==$n)|.projectID')
+    fi
+    [ -n "$PID" ] || { log "ERREUR projet introuvable"; exit 1; }
+    log "projet $PROJECT_NAME = $PID"
+
+    HAS_ENV=$(gql "$(jq -n --arg p "$PID" '{query:"query($p:ID!){listEnvironments(projectID:$p){environments{environmentID}}}",variables:{p:$p}}')" | jq -r --arg e "$ENV_ID" '.data.listEnvironments.environments[]?|select(.environmentID==$e)|.environmentID')
+    if [ -z "$HAS_ENV" ]; then
+      log "création de l'environnement $ENV_ID"
+      gql "$(jq -n --arg p "$PID" --arg e "$ENV_ID" '{query:"mutation($p:ID!,$r:CreateEnvironmentRequest!){createEnvironment(projectID:$p,request:$r){environmentID}}",variables:{p:$p,r:{environmentID:$e,name:$e,type:"NON_PROD",description:"Environnement du laboratoire local"}}}')" | jq -c .
+    fi
+
+    kubectl create configmap litmus-chaos-lab-ids --from-literal=PROJECT_ID="$PID" --from-literal=PROJECT_NAME="$PROJECT_NAME" \
+      --from-literal=ENVIRONMENT_ID="$ENV_ID" --from-literal=INFRA_NAME="$INFRA_NAME" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+
+    if kubectl get secret subscriber-secret >/dev/null 2>&1; then
+      EXISTING=$(kubectl get secret subscriber-secret -o jsonpath='{.data.INFRA_ID}' | base64 -d)
+      OK=$(gql "$(jq -n --arg p "$PID" '{query:"query($p:ID!){listInfras(projectID:$p){infras{infraID name}}}",variables:{p:$p}}')" | jq -r --arg i "$EXISTING" '.data.listInfras.infras[]?|select(.infraID==$i)|.infraID')
+      if [ -n "$OK" ]; then log "infra $EXISTING déjà enregistrée : rien à faire"; exit 0; fi
+      log "subscriber-secret orphelin (infra inconnue de ChaosCenter) : ré-enregistrement"
+    fi
+    # nettoie d'éventuelles infras homonymes laissées par une tentative interrompue
+    for id in $(gql "$(jq -n --arg p "$PID" '{query:"query($p:ID!){listInfras(projectID:$p){infras{infraID name}}}",variables:{p:$p}}')" | jq -r --arg n "$INFRA_NAME" '.data.listInfras.infras[]?|select(.name==$n)|.infraID'); do
+      log "suppression de l'infra obsolète $id"
+      gql "$(jq -n --arg p "$PID" --arg i "$id" '{query:"mutation($p:ID!,$i:String!){deleteInfra(projectID:$p,infraID:$i)}",variables:{p:$p,i:$i}}')" >/dev/null
+    done
+
+    log "enregistrement de l'infra $INFRA_NAME"
+    RESP=$(gql "$(jq -n --arg p "$PID" --arg n "$INFRA_NAME" --arg e "$ENV_ID" '{query:"mutation($p:ID!,$r:RegisterInfraRequest!){registerInfra(projectID:$p,request:$r){infraID manifest}}",variables:{p:$p,r:{name:$n,description:"Cluster minikube chaos-lab (GitOps)",environmentID:$e,infrastructureType:"Kubernetes",infraScope:"cluster",infraNamespace:"litmus",serviceAccount:"litmus",platformName:"minikube",infraNsExists:true,infraSaExists:false,skipSsl:false}}}')")
+    echo "$RESP" | jq -e '.data.registerInfra.infraID' >/dev/null || { log "ERREUR registerInfra: $(echo "$RESP" | jq -c .errors)"; exit 1; }
+    INFRA_ID=$(echo "$RESP" | jq -r .data.registerInfra.infraID)
+    echo "$RESP" | jq -r .data.registerInfra.manifest > /tmp/manifest.yaml
+    # extrait les 3 objets d'identité depuis le manifest officiel (kubectl+jq : yaml -> json)
+    kubectl create --dry-run=client -o json -f /tmp/manifest.yaml > /tmp/manifest.json
+    pick(){ jq -c --arg k "$1" --arg n "$2" '.items[]|select(.kind==$k and .metadata.name==$n)|del(.metadata.namespace)|.metadata.labels={"chaos-lab/owner":"litmus-registration-job"}' /tmp/manifest.json; }
+    pick Secret subscriber-secret | kubectl apply -f -
+    pick ConfigMap workflow-controller-configmap | kubectl apply -f -
+    pick ConfigMap subscriber-config \
+      | jq -c '.data.SERVER_ADDR="http://litmus-server-service.litmus.svc.cluster.local:9002/query"' | kubectl apply -f -
+    log "infra enregistrée : $INFRA_ID"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: litmus-registration
+  labels: {app.kubernetes.io/component: registration}
+spec:
+  backoffLimit: 6
+  template:
+    metadata: {labels: {app.kubernetes.io/component: registration}}
+    spec:
+      serviceAccountName: litmus-registrar
+      restartPolicy: OnFailure
+      containers:
+        - name: register
+          image: alpine/k8s:1.34.1
+          command: ["bash", "/scripts/register.sh"]
+          envFrom: []
+          env:
+            - {name: LITMUS_USERNAME, valueFrom: {secretKeyRef: {name: litmus-lab-credentials, key: LITMUS_USERNAME}}}
+            - {name: LITMUS_PASSWORD, valueFrom: {secretKeyRef: {name: litmus-lab-credentials, key: LITMUS_PASSWORD}}}
+            - {name: ADMIN_USERNAME, valueFrom: {secretKeyRef: {name: litmus-admin-secret, key: ADMIN_USERNAME}}}
+            - {name: ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: litmus-admin-secret, key: ADMIN_PASSWORD}}}
+          volumeMounts: [{name: scripts, mountPath: /scripts}]
+          resources: {requests: {cpu: 10m, memory: 32Mi}}
+      volumes: [{name: scripts, configMap: {name: litmus-registration-script}}]
