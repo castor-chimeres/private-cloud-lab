@@ -30,7 +30,18 @@ spec:
           args:
             - |
               set -e
-              apk add --no-cache git-daemon >/dev/null
+              # git-daemon n'est pas dans l'image : téléchargé UNE fois (avec retries, le réseau du pod peut
+              # ne pas être prêt juste après un redémarrage du nœud) dans un cache sur le PVC, puis installé hors ligne.
+              C=/data/.apk-cache
+              if [ ! -f $C/.complete ]; then
+                rm -rf $C.tmp; mkdir -p $C.tmp; n=0
+                until apk fetch --no-cache -R -o $C.tmp git-daemon >/dev/null; do
+                  n=$((n+1)); [ $n -ge 30 ] && { echo "apk fetch git-daemon : échec"; exit 1; }
+                  echo "apk fetch git-daemon : réseau indisponible, nouvelle tentative $n/30"; sleep 5
+                done
+                rm -rf $C; mv $C.tmp $C; touch $C/.complete
+              fi
+              apk add --no-network --allow-untrusted $C/*.apk >/dev/null
               for r in chaos-lab chaos-charts; do [ -d /data/$r.git ] || git init -q --bare --initial-branch=main /data/$r.git; done
               git config --global --add safe.directory '*'
               exec git daemon --base-path=/data --export-all --enable=receive-pack --reuseaddr --verbose --port=9418

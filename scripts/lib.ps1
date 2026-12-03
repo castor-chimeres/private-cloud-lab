@@ -125,13 +125,37 @@ function Start-PortForward {
     $pidFile = Join-Path $WorkDir "pf-$Name.pid"
     if (Test-Path $pidFile) {
         $old = Get-Content $pidFile
-        if ($old -and (Get-Process -Id $old -ErrorAction SilentlyContinue)) { Write-Log "Port-forward $Name déjà actif (pid $old) sur localhost:$LocalPort"; return }
+        if ($old -and (Get-Process -Id $old -ErrorAction SilentlyContinue)) {
+            if (Test-LocalPort $LocalPort) { Write-Log "Port-forward $Name déjà actif (pid $old) sur localhost:$LocalPort"; return }
+            Stop-Process -Id $old -Force -ErrorAction SilentlyContinue   # processus vivant mais port muet (ex. cluster redémarré)
+        }
+        Remove-Item $pidFile -Force -ErrorAction SilentlyContinue
     }
     $pfArgs = @('--kubeconfig', $Kubeconfig, '--context', $ProfileName, '-n', $Namespace, 'port-forward', "svc/$Service", "${LocalPort}:${RemotePort}", '--address', '127.0.0.1')
     $p = Start-Process -FilePath 'kubectl' -ArgumentList $pfArgs -PassThru -WindowStyle Hidden
     $p.Id | Set-Content $pidFile
-    Start-Sleep -Seconds 2
+    $deadline = (Get-Date).AddSeconds(20)
+    while (-not (Test-LocalPort $LocalPort)) {
+        if ($p.HasExited -or (Get-Date) -gt $deadline) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Stop-Lab "Port-forward $Name : localhost:$LocalPort ne répond pas." }
+        Start-Sleep -Milliseconds 500
+    }
     Write-Log "Port-forward $Name : localhost:$LocalPort -> $Namespace/${Service}:$RemotePort (pid $($p.Id)), lié à 127.0.0.1 uniquement." 'OK'
+}
+
+function Test-LocalPort {
+    param([int]$Port)
+    $c = New-Object System.Net.Sockets.TcpClient
+    try { return ($c.ConnectAsync('127.0.0.1', $Port).Wait(1000) -and $c.Connected) } catch { return $false } finally { $c.Dispose() }
+}
+
+function Stop-PortForward {
+    param([string]$Name)
+    $pidFile = Join-Path $WorkDir "pf-$Name.pid"
+    if (Test-Path $pidFile) {
+        $procId = Get-Content $pidFile
+        if ($procId) { Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue }
+        Remove-Item $pidFile -Force
+    }
 }
 
 function Stop-PortForwards {
@@ -191,6 +215,29 @@ function Invoke-ArgoRefresh {
 }
 
 # ---------- Git (source locale dans le cluster + remote optionnel) ----------
+# git push vers git-source via port-forward, borné dans le temps : un pod qui redémarre pendant le push
+# laissait git pendu indéfiniment. On attend le pod Ready, puis timeout + nouvel essai avec un port-forward neuf.
+function Invoke-GitPush {
+    param([string]$Url, [int]$TimeoutSec = 120, [int]$Attempts = 3)
+    $logFile = Join-Path $LogDir ("lab-{0}.log" -f (Get-Date -Format 'yyyyMMdd'))
+    for ($i = 1; $i -le $Attempts; $i++) {
+        Invoke-Kubectl @('-n','git-source','wait','--for=condition=Ready','pod','-l','app=git-source','--timeout=180s') | Out-Null
+        Start-PortForward -Name 'git' -Namespace 'git-source' -Service 'git-source' -LocalPort 19418 -RemotePort 9418
+        $out = Join-Path $WorkDir 'git-push.out'; $err = Join-Path $WorkDir 'git-push.err'
+        $p = Start-Process -FilePath 'git' -ArgumentList @('push','--force',$Url,'HEAD:refs/heads/main') -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+        $null = $p.Handle   # PS 5.1 : sans handle, ExitCode est vide après la sortie
+        $done = $p.WaitForExit($TimeoutSec * 1000)
+        if (-not $done) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+        $text = ((Get-Content $out, $err -ErrorAction SilentlyContinue) -join "`n")
+        Add-Content -Path $logFile -Value "`$ git push --force $Url HEAD:refs/heads/main (tentative $i/$Attempts)`n$text" -ErrorAction SilentlyContinue
+        if ($done -and $p.ExitCode -eq 0) { return }
+        $why = if ($done) { "code $($p.ExitCode)" } else { "timeout ${TimeoutSec}s" }
+        Write-Log "git push $Url : échec ($why), tentative $i/$Attempts ; port-forward relancé." 'WARN'
+        Stop-PortForward -Name 'git'
+    }
+    Stop-Lab "git push $Url : échec après $Attempts tentatives (voir le journal ; 'kubectl -n git-source logs deploy/git-source')."
+}
+
 function Publish-Source {
     param([string]$Message = 'chore: publication du laboratoire', [switch]$NoOrigin)
     Push-Location $Root
@@ -199,8 +246,7 @@ function Publish-Source {
         Invoke-Native 'git' @('add','-A') | Out-Null
         $dirty = Invoke-Native 'git' @('status','--porcelain') -Quiet
         if ($dirty) { Invoke-Native 'git' @('-c','user.name=chaos-lab','-c','user.email=chaos-lab@localhost','commit','-m',$Message) | Out-Null }
-        Start-PortForward -Name 'git' -Namespace 'git-source' -Service 'git-source' -LocalPort 19418 -RemotePort 9418
-        Invoke-Native 'git' @('push','--force','git://127.0.0.1:19418/chaos-lab.git','HEAD:refs/heads/main') | Out-Null
+        Invoke-GitPush 'git://127.0.0.1:19418/chaos-lab.git'
         # catalogue ChaosHub : copie vendorisée -> dépôt chaos-charts.git (commit déterministe : pas de resync inutile)
         $tmp = Join-Path $WorkDir 'hub-push'
         if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
@@ -212,7 +258,7 @@ function Publish-Source {
             Invoke-Native 'git' @('init','-q','-b','main') | Out-Null
             Invoke-Native 'git' @('add','-A') | Out-Null
             Invoke-Native 'git' @('-c','user.name=chaos-lab','-c','user.email=chaos-lab@localhost','commit','-q','-m','chaos-charts vendored copy') | Out-Null
-            Invoke-Native 'git' @('push','--force','git://127.0.0.1:19418/chaos-charts.git','HEAD:refs/heads/main') | Out-Null
+            Invoke-GitPush 'git://127.0.0.1:19418/chaos-charts.git'
         } finally { Pop-Location; Remove-Item Env:GIT_AUTHOR_DATE, Env:GIT_COMMITTER_DATE -ErrorAction SilentlyContinue }
         if (-not $NoOrigin) {
             $remote = Invoke-Native 'git' @('remote') -Quiet
