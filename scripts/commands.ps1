@@ -90,8 +90,18 @@ function Start-LabCluster {
     $nodes = if ($topo -eq 'multinode') { 3 } else { 1 }
     New-Item -ItemType Directory -Force -Path (Split-Path $Kubeconfig) | Out-Null
     $env:KUBECONFIG = $Kubeconfig
-    $status = & minikube status -p $ProfileName --format '{{.Host}}' 2>$null
-    if ($status -eq 'Running') { Write-Log "Profil minikube '$ProfileName' déjà démarré." ; return }
+    # minikube status écrit sur stderr (ex. kubeconfig "Misconfigured") et sort en code non nul : sous PS 5.1 + 'Stop'
+    # cela deviendrait une erreur terminante. On lit le statut via Invoke-Native (-AllowFail -Quiet).
+    $status = ((Invoke-Native 'minikube' @('status','-p',$ProfileName,'--format','{{.Host}}') -AllowFail -Quiet) -split "`n" |
+        Where-Object { $_ -match '^\s*(Running|Stopped|Nonexistent)' } | Select-Object -First 1)
+    if ($status) { $status = $status.Trim() }
+    if ($status -eq 'Running') {
+        # Driver Docker : le port publié de l'API server change à chaque redémarrage du conteneur.
+        # On resynchronise le kubeconfig DÉDIÉ ($env:KUBECONFIG est positionné sur .kube/config par Invoke-Native).
+        Invoke-Native 'minikube' @('update-context','-p',$ProfileName) | Out-Null
+        Assert-LabContext
+        Write-Log "Profil minikube '$ProfileName' déjà démarré (kubeconfig dédié resynchronisé)." ; return
+    }
     Write-Log "Démarrage minikube '$ProfileName' : topologie=$topo ($nodes nœud(s)), cpus=$($cfg.Cpus), mémoire=$($cfg.MemoryMb)Mo, disque=$($cfg.DiskSize), CNI=Calico vendorisé"
     $mkArgs = @('start','-p',$ProfileName,"--driver=$($cfg.Driver)","--container-runtime=$($cfg.Runtime)","--kubernetes-version=$($cfg.KubernetesVersion)","--nodes=$nodes","--cpus=$($cfg.Cpus)","--memory=$($cfg.MemoryMb)","--disk-size=$($cfg.DiskSize)","--cni=$CalicoFile",'--extra-config=kubelet.max-pods=110')
     Invoke-Native 'minikube' $mkArgs | Out-Null
