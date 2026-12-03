@@ -22,6 +22,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un compte AWS (EC2/EBS/RDS/SSM) : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/py-runner:3.30.0",
   "env": [
@@ -58,6 +61,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un compte AWS (EC2/EBS/RDS/SSM) : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -102,6 +108,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un compte AWS (EC2/EBS/RDS/SSM) : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -147,6 +156,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un compte AWS (EC2/EBS/RDS/SSM) : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -183,6 +195,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un compte AWS (EC2/EBS/RDS/SSM) : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -221,6 +236,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un compte AWS (EC2/EBS/RDS/SSM) : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -259,6 +277,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un compte AWS (EC2/EBS/RDS/SSM) : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -298,6 +319,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un compte AWS (EC2/EBS/RDS/SSM) : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -335,6 +359,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un abonnement Azure : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -372,6 +399,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un abonnement Azure : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -408,6 +438,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un projet GCP : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -443,6 +476,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un projet GCP : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -479,6 +515,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un projet GCP : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -516,6 +555,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un projet GCP : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -554,9 +596,16 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "3 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-container-kill-hat",
+   "podtato-cascade-failure",
+   "podtato-recovery-validation"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -599,9 +648,14 @@
   ],
   "privileged": false,
   "risk": "élevé",
-  "compatibility": "conditionnel",
-  "compatibility_note": "Nécessite un pod avec ephemeral-storage ; le kubelet doit évincer : à valider",
-  "validation": "conditionnel",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-disk-fill-right-leg"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -628,7 +682,8 @@
   "scope": "Cluster",
   "target": "nœud",
   "prerequisites": [
-   "accès aux nœuds (ClusterRole)"
+   "accès aux nœuds (ClusterRole)",
+   "runtime containerd : le service docker n'existe pas dans les nœuds"
   ],
   "permissions": [
    "chaosengines/chaosexperiments/chaosresults:create,list,get,patch,update,delete",
@@ -643,8 +698,11 @@
   "privileged": false,
   "risk": "élevé",
   "compatibility": "non-applicable",
-  "compatibility_note": "Runtime = containerd (le service docker n'existe pas dans les nœuds)",
+  "compatibility_note": "runtime containerd : le service docker n'existe pas dans les nœuds",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -677,9 +735,14 @@
   ],
   "privileged": false,
   "risk": "élevé",
-  "compatibility": "conditionnel",
-  "compatibility_note": "Agit sur le service systemd kubelet via nsenter dans un nœud conteneurisé ; risque pour le cluster",
-  "validation": "conditionnel",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-kubelet-service-kill-worker"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -712,9 +775,14 @@
   ],
   "privileged": false,
   "risk": "élevé",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-node-cpu-hog-worker"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -752,9 +820,14 @@
   ],
   "privileged": false,
   "risk": "élevé",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-node-drain-worker"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -786,9 +859,14 @@
   ],
   "privileged": false,
   "risk": "élevé",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-node-io-stress-worker"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -828,9 +906,14 @@
   ],
   "privileged": false,
   "risk": "élevé",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-node-memory-hog-worker"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -854,7 +937,8 @@
   "scope": "Cluster",
   "target": "nœud",
   "prerequisites": [
-   "accès aux nœuds (ClusterRole)"
+   "accès aux nœuds (ClusterRole)",
+   "nécessite un accès SSH ; éteindrait définitivement un conteneur-nœud minikube (non récupérable sans `minikube start`)"
   ],
   "permissions": [
    "chaosengines/chaosexperiments/chaosresults:create,list,get,patch,update,delete",
@@ -868,9 +952,12 @@
   ],
   "privileged": false,
   "risk": "élevé",
-  "compatibility": "conditionnel",
-  "compatibility_note": "Nécessite un accès SSH au nœud ; destructif pour un nœud minikube",
-  "validation": "conditionnel",
+  "compatibility": "non-applicable",
+  "compatibility_note": "nécessite un accès SSH ; éteindrait définitivement un conteneur-nœud minikube (non récupérable sans `minikube start`)",
+  "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -891,7 +978,8 @@
   "scope": "Cluster",
   "target": "nœud",
   "prerequisites": [
-   "accès aux nœuds (ClusterRole)"
+   "accès aux nœuds (ClusterRole)",
+   "nécessite un accès SSH au nœud (clé privée en Secret) : aucun credential dans le labo ; redémarrerait le conteneur-nœud minikube"
   ],
   "permissions": [
    "chaosengines/chaosexperiments/chaosresults:create,list,get,patch,update,delete",
@@ -905,9 +993,12 @@
   ],
   "privileged": false,
   "risk": "élevé",
-  "compatibility": "conditionnel",
-  "compatibility_note": "Nécessite un accès SSH au nœud (secret) ; nœuds minikube = conteneurs Docker",
-  "validation": "conditionnel",
+  "compatibility": "non-applicable",
+  "compatibility_note": "nécessite un accès SSH au nœud (clé privée en Secret) : aucun credential dans le labo ; redémarrerait le conteneur-nœud minikube",
+  "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -944,9 +1035,14 @@
   ],
   "privileged": false,
   "risk": "élevé",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-node-taint-worker"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -979,9 +1075,14 @@
   ],
   "privileged": false,
   "risk": "élevé",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-autoscaler-hat"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -997,7 +1098,9 @@
   "description": "Injects CPU consumption on pods belonging to an app deployment",
   "scope": "Namespaced",
   "target": "pod/workload",
-  "prerequisites": [],
+  "prerequisites": [
+   "exécute md5sum dans le conteneur cible : images Podtato-head sans shell (vérifié : exec sh -> not found)"
+  ],
   "permissions": [
    "chaosengines/chaosexperiments/chaosresults:create,list,get,patch,update,delete",
    "configmaps:get,list",
@@ -1013,9 +1116,12 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "non-applicable",
+  "compatibility_note": "exécute md5sum dans le conteneur cible : images Podtato-head sans shell (vérifié : exec sh -> not found)",
+  "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1054,9 +1160,17 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
+  "compatibility": "applicable",
+  "compatibility_note": "4 expérience(s) Podtato-head",
   "validation": "testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-cpu-hog-hat",
+   "podtato-chain-delete-then-cpu",
+   "podtato-cpu-memory-simultaneous",
+   "podtato-cascade-failure"
+  ],
   "evidence": [
    {
     "file": "reports/evidence/resilient-podtato-chain-delete-then-cpu.json",
@@ -1115,9 +1229,26 @@
   ],
   "privileged": false,
   "risk": "faible",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
+  "compatibility": "applicable",
+  "compatibility_note": "13 expérience(s) Podtato-head",
   "validation": "testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-delete-hat",
+   "podtato-pod-delete-left-leg",
+   "podtato-pod-delete-multi",
+   "podtato-microservice-failure-right-arm",
+   "podtato-entry-failure",
+   "podtato-chain-delete-then-cpu",
+   "podtato-sequential-microservice-deletion",
+   "podtato-network-then-pod-delete",
+   "podtato-parallel-delete-and-latency",
+   "podtato-multi-service-failure",
+   "podtato-cascade-failure",
+   "podtato-recovery-validation",
+   "podtato-resilience-benchmark"
+  ],
   "evidence": [
    {
     "file": "reports/evidence/fragile-podtato-pod-delete-hat.json",
@@ -1182,9 +1313,14 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-dns-error-entry"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1226,9 +1362,14 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-dns-spoof-entry"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1269,9 +1410,14 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-http-latency-hat"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1317,9 +1463,14 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-http-modify-body-hat"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1367,9 +1518,14 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-http-modify-header-hat"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1416,9 +1572,14 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-http-reset-peer-hat"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1464,9 +1625,14 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-http-status-code-hat"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1516,9 +1682,14 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-io-stress-right-leg"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1545,7 +1716,9 @@
   "description": "Injects memory consumption on pods belonging to an app deployment",
   "scope": "Namespaced",
   "target": "pod/workload",
-  "prerequisites": [],
+  "prerequisites": [
+   "exécute dd dans le conteneur cible : images Podtato-head sans shell"
+  ],
   "permissions": [
    "chaosengines/chaosexperiments/chaosresults:create,list,get,patch,update,delete",
    "configmaps:get,list",
@@ -1561,9 +1734,12 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "non-applicable",
+  "compatibility_note": "exécute dd dans le conteneur cible : images Podtato-head sans shell",
+  "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1602,9 +1778,16 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "3 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-memory-hog-left-arm",
+   "podtato-cpu-memory-simultaneous",
+   "podtato-cascade-failure"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1648,9 +1831,14 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-network-corruption-hat"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1696,9 +1884,14 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "1 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-network-duplication-hat"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1744,9 +1937,20 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
+  "compatibility": "applicable",
+  "compatibility_note": "7 expérience(s) Podtato-head",
   "validation": "testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-network-latency-hat",
+   "podtato-dns-latency-entry",
+   "podtato-inter-service-latency-entry-hat",
+   "podtato-network-then-pod-delete",
+   "podtato-parallel-delete-and-latency",
+   "podtato-progressive-degradation",
+   "podtato-resilience-benchmark"
+  ],
   "evidence": [
    {
     "file": "reports/evidence/resilient-podtato-pod-network-latency-hat.json",
@@ -1802,9 +2006,16 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "3 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-network-loss-hat",
+   "podtato-progressive-degradation",
+   "podtato-recovery-validation"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1845,9 +2056,15 @@
   ],
   "privileged": false,
   "risk": "élevé",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "2 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-network-partition-hat",
+   "podtato-progressive-degradation"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1886,9 +2103,15 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "compatible",
-  "compatibility_note": "Cluster Kubernetes local",
-  "validation": "compatible-non-testé",
+  "compatibility": "applicable",
+  "compatibility_note": "2 expérience(s) Podtato-head",
+  "validation": "applicable-non-testé",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [
+   "podtato-pod-network-rate-limit-hat",
+   "podtato-progressive-degradation"
+  ],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1919,7 +2142,7 @@
   "scope": "Namespaced",
   "target": "application HTTP",
   "prerequisites": [
-   "Nécessite une application cible et un outil de charge (k6/locust) : non fournis"
+   "image upstream ghcr.io/grafana/k6-operator:latest-runner (tag latest interdit par la politique de vendorisation) + script k6 en Secret à fournir ; utilisable après épinglage d'une image runner"
   ],
   "permissions": [
    "chaosengines/chaosexperiments/chaosresults:create,list,get,patch,update,delete",
@@ -1932,9 +2155,12 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "conditionnel",
-  "compatibility_note": "Nécessite une application cible et un outil de charge (k6/locust) : non fournis",
-  "validation": "conditionnel",
+  "compatibility": "non-applicable",
+  "compatibility_note": "image upstream ghcr.io/grafana/k6-operator:latest-runner (tag latest interdit par la politique de vendorisation) + script k6 en Secret à fournir ; utilisable après épinglage d'une image runner",
+  "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -1966,9 +2192,12 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "conditionnel",
+  "compatibility": "non-applicable",
   "compatibility_note": "Nécessite une application Spring Boot avec Chaos Monkey : absente du labo",
-  "validation": "conditionnel",
+  "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -2000,9 +2229,12 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "conditionnel",
+  "compatibility": "non-applicable",
   "compatibility_note": "Nécessite une application Spring Boot avec Chaos Monkey : absente du labo",
-  "validation": "conditionnel",
+  "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -2036,9 +2268,12 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "conditionnel",
+  "compatibility": "non-applicable",
   "compatibility_note": "Nécessite une application Spring Boot avec Chaos Monkey : absente du labo",
-  "validation": "conditionnel",
+  "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -2073,9 +2308,12 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "conditionnel",
+  "compatibility": "non-applicable",
   "compatibility_note": "Nécessite une application Spring Boot avec Chaos Monkey : absente du labo",
-  "validation": "conditionnel",
+  "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -2118,9 +2356,12 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "conditionnel",
+  "compatibility": "non-applicable",
   "compatibility_note": "Nécessite une application Spring Boot avec Chaos Monkey : absente du labo",
-  "validation": "conditionnel",
+  "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -2154,9 +2395,12 @@
   ],
   "privileged": false,
   "risk": "moyen",
-  "compatibility": "conditionnel",
+  "compatibility": "non-applicable",
   "compatibility_note": "Nécessite une application Spring Boot avec Chaos Monkey : absente du labo",
-  "validation": "conditionnel",
+  "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [
@@ -2198,6 +2442,9 @@
   "compatibility": "non-applicable",
   "compatibility_note": "Nécessite un vCenter : absent du labo",
   "validation": "non-applicable",
+  "installed_in_kubernetes": true,
+  "visible_in_chaoscenter": true,
+  "experiments": [],
   "evidence": null,
   "image": "litmuschaos.docker.scarf.sh/litmuschaos/go-runner:3.30.0",
   "env": [

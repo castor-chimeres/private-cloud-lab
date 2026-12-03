@@ -334,7 +334,8 @@ def engine_cr(e, workflow=False, ctx=None):
             "chaosServiceAccount": "podtato-chaos-node" if e["node"] else "podtato-chaos",
             "jobCleanUpPolicy": "delete" if workflow else "retain", "monitoring": False, "appinfo": appinfo(e),
             "experiments": [{"name": e["fault"], "spec": {"components": {"env": [{"name": k, "value": v} for k, v in e["env"].items()]},
-                                                         "probe": [PROBES[p] for p in e["probes"]]}}]}
+                                                         # 'description' : hors schéma du CRD ChaosEngine (réservée à ChaosCenter)
+                                                         "probe": [{k: v for k, v in PROBES[p].items() if k != "description"} for p in e["probes"]]}}]}
     md = {"namespace": NS_INFRA, "labels": {"context": f"{NS_APP}_{ctx or e['id']}", "app.kubernetes.io/part-of": "podtato-head",
                                              "chaos-lab/experiment": e["id"]}}
     if workflow:   # ChaosCenter : generateName obligatoire, annotations = uniquement probeRef (ajoutée à la publication)
@@ -406,7 +407,9 @@ def workflow_template(wid, meta, groups, extras=()):
     verify = {"pods": sorted({f"{NS_APP}|{appinfo(e)['applabel']}|{e['env'].get('TARGET_CONTAINER', '')}" for e in used if not e["node"]}),
               "nodes": sorted({e["env"].get("TARGET_NODE") or e["env"].get("TARGET_NODES") for e in used if e["node"]})}
     ann["chaos-lab/verify"] = json.dumps(verify)
-    labels = {**MANAGED, "chaos-lab/experiment": wid, "chaos-lab/category": meta["category"], "chaos-lab/risk": meta["risk"]}
+    # valeurs de labels Kubernetes : ASCII uniquement (le libellé accentué reste dans l'annotation chaos-lab/risk)
+    labels = {**MANAGED, "chaos-lab/experiment": wid, "chaos-lab/category": meta["category"],
+              "chaos-lab/risk": meta["risk"].replace("é", "e")}
     return {"apiVersion": "argoproj.io/v1alpha1", "kind": "WorkflowTemplate",
             "metadata": {"name": f"podtato-{wid}", "namespace": NS_INFRA, "labels": labels, "annotations": ann},
             "spec": {"entrypoint": "argowf-chaos", "onExit": "cleanup-chaos-resources", "serviceAccountName": "argo-chaos",

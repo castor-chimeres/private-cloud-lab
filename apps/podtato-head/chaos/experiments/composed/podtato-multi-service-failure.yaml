@@ -106,7 +106,6 @@ spec:
                   - name: podtato-entry-sot
                     type: httpProbe
                     mode: SOT
-                    description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
                     runProperties:
                       probeTimeout: 5s
                       interval: 2s
@@ -123,7 +122,6 @@ spec:
                   - name: podtato-entry-continuous
                     type: httpProbe
                     mode: Continuous
-                    description: Disponibilité de l'entrée PENDANT l'injection
                     runProperties:
                       probeTimeout: 5s
                       interval: 5s
@@ -140,7 +138,6 @@ spec:
                   - name: podtato-entry-eot
                     type: httpProbe
                     mode: EOT
-                    description: Récupération de l'entrée sous 120 s APRÈS injection
                     runProperties:
                       probeTimeout: 5s
                       interval: 5s
@@ -157,7 +154,6 @@ spec:
                   - name: podtato-hat-eot
                     type: httpProbe
                     mode: EOT
-                    description: Récupération du microservice hat (via l'entrée) sous 120 s
                     runProperties:
                       probeTimeout: 5s
                       interval: 5s
@@ -223,7 +219,6 @@ spec:
                   - name: podtato-entry-sot
                     type: httpProbe
                     mode: SOT
-                    description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
                     runProperties:
                       probeTimeout: 5s
                       interval: 2s
@@ -240,7 +235,6 @@ spec:
                   - name: podtato-entry-continuous
                     type: httpProbe
                     mode: Continuous
-                    description: Disponibilité de l'entrée PENDANT l'injection
                     runProperties:
                       probeTimeout: 5s
                       interval: 5s
@@ -257,7 +251,6 @@ spec:
                   - name: podtato-entry-eot
                     type: httpProbe
                     mode: EOT
-                    description: Récupération de l'entrée sous 120 s APRÈS injection
                     runProperties:
                       probeTimeout: 5s
                       interval: 5s
@@ -274,7 +267,6 @@ spec:
                   - name: podtato-left-leg-eot
                     type: httpProbe
                     mode: EOT
-                    description: Récupération du microservice left-leg (via l'entrée) sous 120 s
                     runProperties:
                       probeTimeout: 5s
                       interval: 5s

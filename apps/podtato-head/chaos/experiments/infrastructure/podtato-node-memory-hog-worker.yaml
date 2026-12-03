@@ -9,7 +9,7 @@ metadata:
     chaos-lab/managed-by: podtato-chaos-publisher
     chaos-lab/experiment: node-memory-hog-worker
     chaos-lab/category: infrastructure
-    chaos-lab/risk: élevé
+    chaos-lab/risk: eleve
   annotations:
     chaos-lab/title: Saturation mémoire d'un worker (chaos-lab-m03)
     chaos-lab/description: 2 Gi consommés sur chaos-lab-m03 n'interrompent pas l'application.
@@ -114,7 +114,6 @@ spec:
                   - name: podtato-entry-sot
                     type: httpProbe
                     mode: SOT
-                    description: 'Pré-condition : l''entrée répond 200 AVANT injection, sinon l''expérience s''arrête sans injecter'
                     runProperties:
                       probeTimeout: 5s
                       interval: 2s
@@ -131,7 +130,6 @@ spec:
                   - name: podtato-entry-continuous
                     type: httpProbe
                     mode: Continuous
-                    description: Disponibilité de l'entrée PENDANT l'injection
                     runProperties:
                       probeTimeout: 5s
                       interval: 5s
@@ -148,7 +146,6 @@ spec:
                   - name: podtato-entry-eot
                     type: httpProbe
                     mode: EOT
-                    description: Récupération de l'entrée sous 120 s APRÈS injection
                     runProperties:
                       probeTimeout: 5s
                       interval: 5s
