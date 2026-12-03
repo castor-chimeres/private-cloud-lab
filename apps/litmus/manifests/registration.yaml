@@ -96,7 +96,7 @@ data:
     echo "$RESP" | jq -r .data.registerInfra.manifest > /tmp/manifest.yaml
     # extrait les 3 objets d'identité depuis le manifest officiel (kubectl+jq : yaml -> json)
     kubectl create --dry-run=client -o json -f /tmp/manifest.yaml > /tmp/manifest.json
-    pick(){ jq -c --arg k "$1" --arg n "$2" '.items[]|select(.kind==$k and .metadata.name==$n)|del(.metadata.namespace)|.metadata.labels={"chaos-lab/owner":"litmus-registration-job"}' /tmp/manifest.json; }
+    pick(){ jq -c --arg k "$1" --arg n "$2" '(if .kind=="List" then .items[] else . end)|select(.kind==$k and .metadata.name==$n)|del(.metadata.namespace)|.metadata.labels={"chaos-lab/owner":"litmus-registration-job"}' /tmp/manifest.json; }
     pick Secret subscriber-secret | kubectl apply -f -
     pick ConfigMap workflow-controller-configmap | kubectl apply -f -
     pick ConfigMap subscriber-config \
