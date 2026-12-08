@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: {name: n8n-poc, namespace: argocd}
+spec:
+  description: PoC documentaire indépendant du Chaos Engineering
+  sourceRepos: ['git://git-source.git-source.svc.cluster.local:9418/chaos-lab.git']
+  destinations:
+    - {server: https://kubernetes.default.svc, namespace: n8n}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: '', kind: Service}
+    - {group: '', kind: ConfigMap}
+    - {group: '', kind: PersistentVolumeClaim}
+    - {group: apps, kind: Deployment}
+    - {group: apps, kind: StatefulSet}
+    - {group: networking.k8s.io, kind: NetworkPolicy}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: n8n-poc, namespace: argocd}
+spec:
+  project: n8n-poc
+  source:
+    repoURL: git://git-source.git-source.svc.cluster.local:9418/chaos-lab.git
+    targetRevision: main
+    path: apps/n8n
+  destination: {server: https://kubernetes.default.svc, namespace: n8n}
+  syncPolicy:
+    automated: {prune: false, selfHeal: true}
+    syncOptions: [ServerSideApply=true]
