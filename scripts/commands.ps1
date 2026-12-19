@@ -142,6 +142,7 @@ function Invoke-Doctor {
     $portsToCheck = [ordered]@{ 'argocd' = [int]$cfg.Ports.ArgoCd }
     if ($state.enabledModules -contains 'litmus')       { $portsToCheck['litmus'] = [int]$cfg.Ports.Litmus }
     if ($state.enabledExamples -contains 'podtato-head') { $portsToCheck['app']    = [int]$cfg.Ports.ExampleApp }
+    if ($state.enabledModules -contains 'gateway')      { $portsToCheck['gateway']  = [int]$cfg.Ports.Gateway }
 
     foreach ($kv in $portsToCheck.GetEnumerator()) {
         $port = [int]$kv.Value
@@ -284,6 +285,9 @@ function Invoke-Install {
     if ($state.enabledModules -contains 'litmus') {
         Ensure-LitmusModuleSecrets
     }
+    if ($state.enabledModules -contains 'postgres') {
+        Ensure-PostgresModuleSecrets
+    }
 
     # Upstream bundles + platform snapshot (pinned SHAs); git-source bootstrapped from that same snapshot before pushing
     $snap = Publish-PlatformRevision -ResolvedDependencies $deps -Revision $Revision -IncludeWorkingTree:$IncludeWorkingTree -BeforePush {
@@ -385,6 +389,9 @@ function Invoke-Publish {
     if ($state.enabledModules -contains 'litmus') {
         Ensure-LitmusModuleSecrets
     }
+    if ($state.enabledModules -contains 'postgres') {
+        Ensure-PostgresModuleSecrets
+    }
     $snap = Publish-PlatformRevision -ResolvedDependencies $deps -Revision $Revision -IncludeWorkingTree:$IncludeWorkingTree -ApplyProjects
     try {
         Invoke-StagedRootApplicationApply -Snapshot $snap
@@ -416,7 +423,7 @@ function Invoke-Sync {
 }
 
 function Show-Access {
-    param([Parameter(Mandatory)][ValidateSet('argocd','portal','app')][string]$Target)
+    param([Parameter(Mandatory)][ValidateSet('argocd','portal','app','registry','gateway')][string]$Target)
     Assert-LabContext
     $cfg = Get-LabConfig
     $state = Get-ActivationState
@@ -448,6 +455,23 @@ function Show-Access {
             $port = [int]$cfg.Ports.ExampleApp
             Start-PortForward -Name 'app' -Namespace 'podtato-head' -Service 'podtato-head-entry' -LocalPort $port -RemotePort 9000
             Write-Host "Podtato-head Example UI : http://127.0.0.1:$port"
+        }
+        'registry' {
+            if ($state.enabledModules -notcontains 'registry') {
+                Stop-Lab "Optional module 'registry' is disabled for instance '$($script:InstanceName)'. Enable it via 'lab.ps1 module enable registry'."
+            }
+            $endpoint = Start-RegistryRelay
+            Write-Host "OCI registry push endpoint (host loopback only): $endpoint"
+            Write-Host "  docker tag <image> $endpoint/<repo>:<tag>; docker push $endpoint/<repo>:<tag>   (prints 'digest: sha256:...')"
+            Write-Host "In Pods reference images by digest: 'localhost:5000/<repo>@sha256:<digest>' (node-local pull)."
+        }
+        'gateway' {
+            if ($state.enabledModules -notcontains 'gateway') {
+                Stop-Lab "Optional module 'gateway' is disabled for instance '$($script:InstanceName)'. Enable it via 'lab.ps1 module enable gateway'."
+            }
+            $port = [int]$cfg.Ports.Gateway
+            Start-PortForward -Name 'gateway' -Namespace 'pcl-gateway' -Service 'traefik' -LocalPort $port -RemotePort 8000
+            Write-Host "Shared Gateway (loopback only): http://<app>.$($script:InstanceName).localtest.me:$port/ (or 'curl -H Host:<hostname> http://127.0.0.1:$port/')"
         }
     }
 }

@@ -251,6 +251,7 @@ function Resolve-PlatformDependencies {
         LitmusAgentDir     = $null
         ChaosChartsDir     = $null
         PodtatoChartDir    = $null
+        GatewayApiCrdsPath = $null
     }
 
     foreach ($art in $lock.artifacts) {
@@ -260,6 +261,10 @@ function Resolve-PlatformDependencies {
         switch ([string]$art.id) {
             'calico' {
                 $resolved.CalicoManifestPath = $downloaded
+            }
+            'gateway-api' {
+                # Verified (SHA-256) Gateway API CRD bundle, published unchanged under upstream-charts.git/manifests/gateway-api
+                $resolved.GatewayApiCrdsPath = $downloaded
             }
             'argo-cd' {
                 $dest = Resolve-PreparedDependencyTree -Artifact $art -ExtractRoot $extractRoot -CacheKey "argo-cd-$($art.version)" -Builder {
@@ -427,6 +432,10 @@ function New-UpstreamArtifactBundles {
         }
         if ($ResolvedDependencies.LitmusAgentDir) {
             Copy-Item -LiteralPath $ResolvedDependencies.LitmusAgentDir -Destination (Join-Path $chartsStage 'charts/litmus-agent') -Recurse -Force
+        }
+        if ($ResolvedDependencies.GatewayApiCrdsPath) {
+            New-Item -ItemType Directory -Force -Path (Join-Path $chartsStage 'manifests/gateway-api') | Out-Null
+            Copy-Item -LiteralPath $ResolvedDependencies.GatewayApiCrdsPath -Destination (Join-Path $chartsStage 'manifests/gateway-api/standard-install.yaml') -Force
         }
         if ($ResolvedDependencies.PodtatoChartDir) {
             Copy-Item -LiteralPath $ResolvedDependencies.PodtatoChartDir -Destination (Join-Path $chartsStage 'charts/podtato-head') -Recurse -Force

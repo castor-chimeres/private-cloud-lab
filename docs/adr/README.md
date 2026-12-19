@@ -23,3 +23,6 @@
 - [0016 Generic Minimal Core and Optional Module Separation](0016-generic-foundation-and-modularity.md)
 - [0017 Removal of Vendorization and Version-Locked Upstream Resolution](0017-remove-vendorization.md) *(amended 2026-12-19: atomic verified cache; dedicated locally built git-source image)*
 - [0018 Secret Lifecycle Safety and Non-Overwriting Guardrails](0018-secret-lifecycle-safety.md)
+- [0019 J1 Local OCI Registry and Digest-Based Deployment](0019-j1-local-oci-registry.md)
+- [0020 J1 Shared Gateway API Gateway (Traefik)](0020-j1-shared-gateway.md)
+- [0021 J1 PostgreSQL with Isolated Configurations A/B](0021-j1-postgresql-isolated-configs.md)

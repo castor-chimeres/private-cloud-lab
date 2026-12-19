@@ -359,6 +359,161 @@ Invoke-VerifyStep -Name 'example(podtato-head): HTTP endpoint reachable' -SkipRe
     }
 }
 
+# --- 3b. J1 platform modules: registry, gateway, postgres (SKIP when disabled) -------------------------------
+function New-VerifyPod {
+    param([string]$Namespace, [string]$Name, [string]$Image, [string[]]$Command, [string]$EnvFromSecret)
+    $c = [ordered]@{ name = 'c'; image = $Image; imagePullPolicy = 'IfNotPresent'; resources = [ordered]@{ requests = [ordered]@{ cpu = '5m'; memory = '16Mi' }; limits = [ordered]@{ memory = '128Mi' } } }
+    if ($Command) { $c.command = $Command }
+    if ($EnvFromSecret) { $c.envFrom = @([ordered]@{ secretRef = [ordered]@{ name = $EnvFromSecret } }) }
+    $pod = [ordered]@{ apiVersion = 'v1'; kind = 'Pod'; metadata = [ordered]@{ name = $Name; namespace = $Namespace; labels = [ordered]@{ 'private-cloud-lab.io/verify-run' = $verifyRunId } }; spec = [ordered]@{ restartPolicy = 'Never'; containers = @($c) } }
+    [void](Invoke-Kubectl -Arguments @('create', '-f', '-') -StandardInput ($pod | ConvertTo-Json -Depth 10) -Quiet)
+}
+
+function Remove-VerifyPod {
+    # Deletes only pods carrying this run's label (used in platform-owned namespaces j1-config-a/b)
+    param([string]$Namespace, [string]$Name)
+    $run = (Invoke-Kubectl -Arguments @('-n', $Namespace, 'get', 'pod', $Name, '--ignore-not-found', '-o', 'jsonpath={.metadata.labels.private-cloud-lab\.io/verify-run}') -AllowFail -Quiet).Trim()
+    if ($run -ceq $verifyRunId) { [void](Invoke-Kubectl -Arguments @('-n', $Namespace, 'delete', 'pod', $Name, '--wait=false') -AllowFail -Quiet) }
+}
+
+function Wait-PodWaitingReason {
+    param([string]$Namespace, [string]$Name, [string[]]$Reasons, [int]$TimeoutSec = 90)
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        $r = (Invoke-Kubectl -Arguments @('-n', $Namespace, 'get', 'pod', $Name, '-o', 'jsonpath={.status.containerStatuses[0].state.waiting.reason}') -AllowFail -Quiet).Trim()
+        if ($Reasons -contains $r) { return $r }
+        Start-Sleep -Seconds 3
+    }
+    return $null
+}
+
+$registrySkip = if ($state.enabledModules -notcontains 'registry') { "Optional capability module 'registry' is disabled on instance '$($script:InstanceName)'" } else { $null }
+$gatewaySkip  = if ($state.enabledModules -notcontains 'gateway')  { "Optional capability module 'gateway' is disabled on instance '$($script:InstanceName)'" } else { $null }
+$postgresSkip = if ($state.enabledModules -notcontains 'postgres') { "Optional capability module 'postgres' is disabled on instance '$($script:InstanceName)'" } else { $null }
+
+Invoke-VerifyStep -Name 'module(registry): push from Windows, pull by digest from the node, unknown digest refused' -SkipReason $registrySkip -Body {
+    $dep = Invoke-Kubectl -Arguments @('-n', 'pcl-registry', 'get', 'deploy', 'registry', '-o', 'json') -Quiet | ConvertFrom-Json
+    Assert-Condition ($dep.status.readyReplicas -eq 1) 'registry Deployment is not Ready'
+    Assert-Condition (Test-ImageReferencePinned -Reference $dep.spec.template.spec.containers[0].image) "registry image not pinned by digest: $($dep.spec.template.spec.containers[0].image)"
+    $endpoint = Start-RegistryRelay
+    $ctx = Join-Path $repoRoot 'docs/j1/examples/hello'
+    $ref = "$endpoint/pcl-verify/hello:$verifyRunId"
+    [void](Invoke-Native -File 'docker' -Arguments @('build', '-q', '--build-arg', "MESSAGE=verify-$verifyRunId", '-t', $ref, $ctx) -Quiet)
+    $push = Invoke-Native -File 'docker' -Arguments @('push', $ref) -Quiet
+    $digest = ([regex]::Match($push, 'digest: (sha256:[0-9a-f]{64})')).Groups[1].Value
+    Assert-Condition ($digest -match '^sha256:[0-9a-f]{64}$') "docker push did not report a digest: $push"
+    $nsName = New-VerifyNamespaceName -Purpose 'reg'
+    try {
+        New-VerifyNamespace -Name $nsName
+        New-VerifyPod -Namespace $nsName -Name 'by-digest' -Image "localhost:5000/pcl-verify/hello@$digest" -Command @('cat', '/www/index.html')
+        $bad = 'sha256:' + ('0' * 64)
+        New-VerifyPod -Namespace $nsName -Name 'bad-digest' -Image "localhost:5000/pcl-verify/hello@$bad" -Command @('true')
+        [void](Invoke-Kubectl -Arguments @('-n', $nsName, 'wait', '--for=jsonpath={.status.phase}=Succeeded', 'pod/by-digest', '--timeout=120s') -Quiet)
+        $out = (Invoke-Kubectl -Arguments @('-n', $nsName, 'logs', 'by-digest') -Quiet).Trim()
+        Assert-Condition ($out -ceq "verify-$verifyRunId") "pod by digest printed '$out'"
+        $imageId = (Invoke-Kubectl -Arguments @('-n', $nsName, 'get', 'pod', 'by-digest', '-o', 'jsonpath={.status.containerStatuses[0].imageID}') -Quiet).Trim()
+        Assert-Condition ($imageId -like "*@$digest") "running imageID '$imageId' is not the pushed digest"
+        $reason = Wait-PodWaitingReason -Namespace $nsName -Name 'bad-digest' -Reasons @('ErrImagePull', 'ImagePullBackOff')
+        Assert-Condition ($null -ne $reason) 'A pod referencing an unknown digest was not refused'
+        "endpoint=$endpoint digest=$($digest.Substring(0,19)) pulled by node OK; unknown digest -> $reason"
+    } finally {
+        Remove-VerifyNamespace -Name $nsName
+    }
+}
+
+Invoke-VerifyStep -Name 'module(gateway): HTTPRoute by hostname from Windows; route from unlabelled namespace refused' -SkipReason $gatewaySkip -Body {
+    $gw = Invoke-Kubectl -Arguments @('-n', 'pcl-gateway', 'get', 'gateway', 'shared', '-o', 'json') -Quiet | ConvertFrom-Json
+    $programmed = $gw.status.conditions | Where-Object { $_.type -eq 'Programmed' -and $_.status -eq 'True' }
+    Assert-Condition ([bool]$programmed) 'Gateway pcl-gateway/shared is not Programmed'
+    $tr = Invoke-Kubectl -Arguments @('-n', 'pcl-gateway', 'get', 'deploy', 'traefik', '-o', 'jsonpath={.spec.template.spec.containers[0].image}') -Quiet
+    Assert-Condition (Test-ImageReferencePinned -Reference $tr.Trim()) "gateway image not pinned by digest: $tr"
+    $allowedNs = New-VerifyNamespaceName -Purpose 'gwok'
+    $deniedNs  = New-VerifyNamespaceName -Purpose 'gwko'
+    $port = [int]$cfg.Ports.Gateway
+    try {
+        New-VerifyNamespace -Name $allowedNs
+        [void](Invoke-Kubectl -Arguments @('label', 'namespace', $allowedNs, 'private-cloud-lab.io/gateway-access=true') -Quiet)
+        New-VerifyNamespace -Name $deniedNs
+        $hosts = @{}
+        foreach ($ns in @($allowedNs, $deniedNs)) {
+            $h = "$ns.$($script:InstanceName).localtest.me"
+            $hosts[$ns] = $h
+            $m = @"
+apiVersion: v1
+kind: Pod
+metadata: {name: web, namespace: $ns, labels: {app: web}}
+spec:
+  containers: [{name: web, image: nginx:1.27-alpine, imagePullPolicy: IfNotPresent, ports: [{containerPort: 80}]}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web, namespace: $ns}
+spec: {selector: {app: web}, ports: [{port: 80}]}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: web, namespace: $ns}
+spec:
+  parentRefs: [{name: shared, namespace: pcl-gateway, sectionName: http}]
+  hostnames: ["$h"]
+  rules: [{backendRefs: [{name: web, port: 80}]}]
+"@
+            [void](Invoke-Kubectl -Arguments @('apply', '-f', '-') -StandardInput $m -Quiet)
+            [void](Invoke-Kubectl -Arguments @('-n', $ns, 'wait', '--for=condition=Ready', 'pod/web', '--timeout=180s') -Quiet)
+        }
+        Start-PortForward -Name 'gateway' -Namespace 'pcl-gateway' -Service 'traefik' -LocalPort $port -RemotePort 8000
+        $okCode = 0; $deadline = (Get-Date).AddSeconds(60)
+        while ((Get-Date) -lt $deadline -and $okCode -ne 200) {
+            try { $okCode = (Invoke-WebRequest -Uri "http://127.0.0.1:$port/" -Headers @{ Host = $hosts[$allowedNs] } -TimeoutSec 5 -SkipHttpErrorCheck).StatusCode } catch { $okCode = -1 }
+            if ($okCode -ne 200) { Start-Sleep -Seconds 3 }
+        }
+        Assert-Condition ($okCode -eq 200) "Allowed HTTPRoute host '$($hosts[$allowedNs])' returned $okCode"
+        $deniedCode = (Invoke-WebRequest -Uri "http://127.0.0.1:$port/" -Headers @{ Host = $hosts[$deniedNs] } -TimeoutSec 5 -SkipHttpErrorCheck).StatusCode
+        Assert-Condition ($deniedCode -eq 404) "HTTPRoute from unlabelled namespace was served (HTTP $deniedCode)"
+        $reason = (Invoke-Kubectl -Arguments @('-n', $deniedNs, 'get', 'httproute', 'web', '-o', 'jsonpath={.status.parents[0].conditions[?(@.type=="Accepted")].reason}') -Quiet).Trim()
+        Assert-Condition ($reason -eq 'NotAllowedByListeners') "Unlabelled HTTPRoute Accepted reason is '$reason'"
+        "allowed host -> 200; unlabelled namespace route -> $deniedCode ($reason)"
+    } finally {
+        Stop-PortForward -Name 'gateway'
+        Remove-VerifyNamespace -Name $allowedNs
+        Remove-VerifyNamespace -Name $deniedNs
+    }
+}
+
+Invoke-VerifyStep -Name 'module(postgres): configurations A/B isolated (roles, databases, network) via secretKeyRef contract' -SkipReason $postgresSkip -Body {
+    $sts = Invoke-Kubectl -Arguments @('-n', 'pcl-postgres', 'get', 'statefulset', 'postgres', '-o', 'json') -Quiet | ConvertFrom-Json
+    Assert-Condition ($sts.status.readyReplicas -eq 1) 'PostgreSQL StatefulSet is not Ready'
+    $img = $sts.spec.template.spec.containers[0].image
+    Assert-Condition (Test-ImageReferencePinned -Reference $img) "postgres image not pinned by digest: $img"
+    $pods = @()
+    $noAccessNs = New-VerifyNamespaceName -Purpose 'pgko'
+    $detail = @()
+    try {
+        foreach ($c in @(@{ Ns = 'j1-config-a'; Secret = 'pcl-postgres-a'; Own = 'app_a'; Other = 'app_b' }, @{ Ns = 'j1-config-b'; Secret = 'pcl-postgres-b'; Own = 'app_b'; Other = 'app_a' })) {
+            $name = "pg-verify-$($c.Own -replace '_', '-')-$($verifyRunId.Substring($verifyRunId.Length - 6))"
+            $pods += , @($c.Ns, $name)
+            New-VerifyPod -Namespace $c.Ns -Name $name -Image $img -Command @('sleep', '300') -EnvFromSecret $c.Secret
+            [void](Invoke-Kubectl -Arguments @('-n', $c.Ns, 'wait', '--for=condition=Ready', "pod/$name", '--timeout=180s') -Quiet)
+            $who = (Invoke-Kubectl -Arguments @('-n', $c.Ns, 'exec', $name, '--', 'psql', '-Atc', "select current_user||'@'||current_database()") -Quiet).Trim()
+            Assert-Condition ($who -ceq "$($c.Own)@$($c.Own)") "$($c.Ns): connected as '$who'"
+            $cross = Invoke-Kubectl -Arguments @('-n', $c.Ns, 'exec', $name, '--', 'sh', '-c', "PGDATABASE=$($c.Other) psql -Atc 'select 1'") -AllowFail -Quiet
+            Assert-Condition ($global:LabExit -ne 0 -and $cross -match 'permission denied for database') "$($c.Ns) could reach database $($c.Other)"
+            $badPort = Invoke-Kubectl -Arguments @('-n', $c.Ns, 'exec', $name, '--', 'sh', '-c', "PGPORT=5433 PGCONNECT_TIMEOUT=5 psql -Atc 'select 1'") -AllowFail -Quiet
+            Assert-Condition ($global:LabExit -ne 0 -and $badPort -match 'port 5433 failed') 'Invalid port did not produce the documented libpq error'
+            $detail += "$($c.Own): own OK, $($c.Other) denied"
+        }
+        New-VerifyNamespace -Name $noAccessNs
+        New-VerifyPod -Namespace $noAccessNs -Name 'pg-probe' -Image $img -Command @('sleep', '300')
+        [void](Invoke-Kubectl -Arguments @('-n', $noAccessNs, 'wait', '--for=condition=Ready', 'pod/pg-probe', '--timeout=180s') -Quiet)
+        [void](Invoke-Kubectl -Arguments @('-n', $noAccessNs, 'exec', 'pg-probe', '--', 'pg_isready', '-h', 'postgres.pcl-postgres.svc.cluster.local', '-p', '5432', '-t', '5') -AllowFail -Quiet)
+        Assert-Condition ($global:LabExit -ne 0) 'A namespace without postgres-client label reached PostgreSQL'
+        ($detail -join '; ') + '; unlabelled namespace blocked by NetworkPolicy'
+    } finally {
+        foreach ($p in $pods) { Remove-VerifyPod -Namespace $p[0] -Name $p[1] }
+        Remove-VerifyNamespace -Name $noAccessNs
+    }
+}
+
 # --- 4. Structured Report Output (Separate PASS / FAIL / SKIP counts) ----------------------------------------
 $sourceFingerprintEnd = Get-SourceFingerprint -SourceRoot $repoRoot
 if (-not (Test-SourceFingerprintEqual -A $sourceFingerprintStart -B $sourceFingerprintEnd)) {

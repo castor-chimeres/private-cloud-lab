@@ -244,6 +244,7 @@ function Stop-RuntimeCluster {
     $null = Get-LabConfig
     $own = Assert-RuntimeOwnership
     Stop-PortForwards
+    Stop-RegistryRelay
     if (-not $own.ProfileExists) {
         Write-Log "Minikube profile '$($script:InstanceName)' does not exist; nothing to stop." 'WARN'
         return
@@ -292,6 +293,7 @@ function Remove-RuntimeCluster {
     }
 
     Stop-PortForwards
+    Stop-RegistryRelay
     if ($own.ProfileExists) {
         [void](Invoke-Native -File 'minikube' -Arguments @('delete', '-p', $script:InstanceName))
     }
@@ -301,4 +303,66 @@ function Remove-RuntimeCluster {
         Remove-Item -LiteralPath $script:InstanceDir -Recurse -Force
     }
     Write-Host ("{0} [{1}] [OK] Instance '{1}' destroyed and instance state directory removed." -f (Get-Date -Format 'yyyy-MM-ddTHH:mm:ss'), $script:InstanceName) -ForegroundColor Green
+}
+
+# ---------- J1 registry push relay (ADR-0019) ----------
+# The Docker Desktop daemon runs in its own VM: neither the Windows loopback (kubectl port-forward) nor the ports
+# published by the node container are reachable from it, and only 127.0.0.0/8 registries are accepted over HTTP
+# without global Docker configuration. A per-instance relay container (host network of the Docker VM) therefore
+# listens on 127.0.0.1:<Ports.Registry> of the daemon's own loopback and forwards to this instance's node port 5000.
+$script:RegistryRelayImage = 'alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908'
+
+function Get-RegistryRelayName { return "pcl-regrelay-$($script:InstanceName)" }
+
+function Get-RegistryRelayState {
+    # Returns $null (absent) or @{ Owned; Running } based on ownership labels bound to this instance UID.
+    $meta = Get-InstanceMetadata
+    $raw = Invoke-Native -File 'docker' -Arguments @('container', 'inspect', '--format', '{{index .Config.Labels "io.private-cloud-lab.instance-uid"}}|{{.State.Running}}', (Get-RegistryRelayName)) -AllowFail -Quiet -StdoutOnly
+    if ($global:LabExit -ne 0) { return $null }
+    $parts = ([string]$raw).Trim() -split '\|'
+    return [pscustomobject]@{ Owned = ($meta -and $parts[0] -ceq [string]$meta.instanceUid); Running = ($parts[1] -eq 'true') }
+}
+
+function Start-RegistryRelay {
+    $cfg = Get-LabConfig
+    $own = Assert-RuntimeOwnership
+    if (-not $own.ProfileExists) { Stop-Lab "Instance '$($script:InstanceName)' has no cluster; cannot expose its registry." }
+    Assert-LabContext
+    $state = Get-RegistryRelayState
+    if ($state -and -not $state.Owned) {
+        Stop-Lab "A container named '$(Get-RegistryRelayName)' exists but is not owned by instance '$($script:InstanceName)' (UID label mismatch). Refusing to touch it."
+    }
+    if ($state) {
+        [void](Invoke-Native -File 'docker' -Arguments @('container', 'rm', '-f', (Get-RegistryRelayName)) -Quiet)
+    }
+    $nodeIp = (Invoke-Native -File 'docker' -Arguments @('container', 'inspect', '--format', "{{(index .NetworkSettings.Networks `"$($script:InstanceName)`").IPAddress}}", [string]$own.Metadata.ownership.containerId) -Quiet -StdoutOnly).Trim()
+    if ($nodeIp -notmatch '^\d{1,3}(\.\d{1,3}){3}$') { Stop-Lab "Cannot determine node IP of instance '$($script:InstanceName)' (got '$nodeIp')." }
+    $port = [int]$cfg.Ports.Registry
+    [void](Invoke-Native -File 'docker' -Arguments @(
+        'run', '-d', '--name', (Get-RegistryRelayName), '--network', 'host', '--restart', 'no',
+        '--label', 'app.kubernetes.io/managed-by=private-cloud-lab',
+        '--label', "io.private-cloud-lab.instance=$($script:InstanceName)",
+        '--label', "io.private-cloud-lab.instance-uid=$($own.Metadata.instanceUid)",
+        $script:RegistryRelayImage,
+        "TCP-LISTEN:$port,bind=127.0.0.1,fork,reuseaddr", "TCP:${nodeIp}:5000"
+    ) -Quiet)
+    Start-Sleep -Milliseconds 1500
+    $after = Get-RegistryRelayState
+    if (-not $after -or -not $after.Running) {
+        $logs = Invoke-Native -File 'docker' -Arguments @('logs', (Get-RegistryRelayName)) -AllowFail -Quiet
+        Stop-Lab "Registry relay failed to listen on 127.0.0.1:$port in the Docker engine (port in use by another instance? use -PortOffset). $logs"
+    }
+    Write-Log "Registry push relay '$(Get-RegistryRelayName)' active: daemon loopback 127.0.0.1:$port -> ${nodeIp}:5000." 'OK'
+    return "127.0.0.1:$port"
+}
+
+function Stop-RegistryRelay {
+    $state = Get-RegistryRelayState
+    if (-not $state) { return }
+    if (-not $state.Owned) {
+        Write-Log "Container '$(Get-RegistryRelayName)' is not owned by instance '$($script:InstanceName)'; left untouched." 'WARN'
+        return
+    }
+    [void](Invoke-Native -File 'docker' -Arguments @('container', 'rm', '-f', (Get-RegistryRelayName)) -Quiet)
+    Write-Log "Registry push relay '$(Get-RegistryRelayName)' removed." 'OK'
 }

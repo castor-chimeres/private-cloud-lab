@@ -326,3 +326,37 @@ function Ensure-LitmusModuleSecrets {
         'mongodb-replica-set-key'  = { $sharedMongoRs }
     }
 }
+
+function Ensure-PostgresModuleSecrets {
+    # J1 PostgreSQL module (ADR-0021): admin + per-configuration role credentials, generated once by the secret
+    # lifecycle engine. Students only reference j1-config-a/pcl-postgres-a and j1-config-b/pcl-postgres-b via
+    # secretKeyRef; values never appear in Git, logs, or CLI output.
+    $existing = Read-LocalSecretStore -Scope 'postgres'
+    $pick = {
+        param([string]$Secret, [string]$Key, [int]$Length)
+        if ($existing -and $existing[$Secret] -and $existing[$Secret][$Key]) { return [string]$existing[$Secret][$Key] }
+        return (New-RandomSecret -Length $Length)
+    }
+    $adminPw = & $pick 'pcl-postgres-admin' 'POSTGRES_PASSWORD' 32
+    $pwA = & $pick 'pcl-postgres-roles' 'APP_A_PASSWORD' 32
+    $pwB = & $pick 'pcl-postgres-roles' 'APP_B_PASSWORD' 32
+    $pgHost = 'postgres.pcl-postgres.svc.cluster.local'
+
+    Ensure-ManagedKubernetesSecret -Scope 'postgres' -Namespace 'pcl-postgres' -SecretName 'pcl-postgres-admin' -KeyGenerators @{
+        'POSTGRES_PASSWORD' = { $adminPw }
+    }
+    Ensure-ManagedKubernetesSecret -Scope 'postgres' -Namespace 'pcl-postgres' -SecretName 'pcl-postgres-roles' -KeyGenerators @{
+        'APP_A_PASSWORD' = { $pwA }
+        'APP_B_PASSWORD' = { $pwB }
+    }
+    foreach ($cfg in @(@{ Ns = 'j1-config-a'; Name = 'pcl-postgres-a'; Db = 'app_a'; Pw = $pwA }, @{ Ns = 'j1-config-b'; Name = 'pcl-postgres-b'; Db = 'app_b'; Pw = $pwB })) {
+        $c = $cfg
+        Ensure-ManagedKubernetesSecret -Scope 'postgres' -Namespace $c.Ns -SecretName $c.Name -KeyGenerators @{
+            'PGHOST'     = { $pgHost }
+            'PGPORT'     = { '5432' }
+            'PGDATABASE' = { $c.Db }
+            'PGUSER'     = { $c.Db }
+            'PGPASSWORD' = { $c.Pw }
+        }
+    }
+}

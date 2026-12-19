@@ -59,6 +59,8 @@ function Get-RawLabConfig {
             ArgoCd     = 8443
             Litmus     = 9091
             ExampleApp = 8080
+            Registry   = 5050
+            Gateway    = 8088
         }
     }
 
@@ -88,6 +90,8 @@ function Get-RawLabConfig {
     if ($env:PCL_ARGOCD_PORT)        { $cfg.Ports.ArgoCd      = [int]$env:PCL_ARGOCD_PORT }
     if ($env:PCL_LITMUS_PORT)        { $cfg.Ports.Litmus      = [int]$env:PCL_LITMUS_PORT }
     if ($env:PCL_APP_PORT)           { $cfg.Ports.ExampleApp  = [int]$env:PCL_APP_PORT }
+    if ($env:PCL_REGISTRY_PORT)      { $cfg.Ports.Registry    = [int]$env:PCL_REGISTRY_PORT }
+    if ($env:PCL_GATEWAY_PORT)       { $cfg.Ports.Gateway     = [int]$env:PCL_GATEWAY_PORT }
 
     # Profile defaults when profile is explicitly set to multinode without custom Nodes
     if ($cfg.Profile -eq 'minimal' -and -not $env:PCL_NODES -and [int]$cfg.Nodes -lt 1) {
@@ -1715,4 +1719,16 @@ function Get-HostRamGb {
 
 function Get-HostCpuCount {
     return [Environment]::ProcessorCount
+}
+
+# ---------- J1 image references (ADR-0019) ----------
+function Test-ImageReferencePinned {
+    # True only for references pinned by an exact lowercase sha256 digest (tag optional): repo[:tag]@sha256:<64 hex>
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Reference)
+    return ($Reference -cmatch '^[a-z0-9][a-z0-9._/:-]*(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$')
+}
+
+function Get-ManifestImageReferences {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
+    return @([regex]::Matches($Text, '(?m)^\s*-?\s*image:\s*"?([^"\s#]+)"?\s*$') | ForEach-Object { $_.Groups[1].Value })
 }

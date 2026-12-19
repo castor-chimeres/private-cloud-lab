@@ -31,3 +31,5 @@ All commands require **PowerShell 7+** (`pwsh`). Common isolation flags accepted
 | `example enable <name>` / `disable <name>` | Enables or disables an example pack, verifying required capability modules are enabled first. |
 | `example profile podtato-head <fragile\|resilient>` | Records the example profile in `.work/instances/<id>/state/activation.json` without modifying tracked Git files. |
 | `portal` / `app` | Opens loopback port-forwards for optional `litmus` ChaosCenter or `podtato-head` UI when enabled. |
+| `registry` | (module `registry`) Starts the per-instance push relay and prints the push endpoint `127.0.0.1:<Ports.Registry>`; Pods pull `localhost:5000/<repo>@sha256:<digest>`. See `docs/j1/platform.md`. |
+| `gateway` | (module `gateway`) Opens a loopback port-forward `127.0.0.1:<Ports.Gateway>` to the shared Gateway; use `http://<app>.<instance>.localtest.me:<port>/`. |

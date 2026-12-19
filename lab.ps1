@@ -62,6 +62,8 @@ Modularity Commands:
 Optional Module / Example Access (when enabled):
   portal                        Open local port-forward to Litmus ChaosCenter (requires 'litmus' module)
   app                           Open local port-forward to Podtato-head UI (requires 'podtato-head' example)
+  registry                      Open loopback port-forward to the local OCI registry (requires 'registry' module)
+  gateway                       Open loopback port-forward to the shared Gateway (requires 'gateway' module)
 "@ | Write-Host
 }
 
@@ -87,6 +89,8 @@ try {
         'argocd'  { Show-Access -Target 'argocd' }
         'portal'  { Show-Access -Target 'portal' }
         'app'     { Show-Access -Target 'app' }
+        'registry' { Show-Access -Target 'registry' }
+        'gateway' { Show-Access -Target 'gateway' }
         'module'  { Invoke-ModuleCommand -ArgsList $Rest }
         'example' { Invoke-ExampleCommand -ArgsList $Rest }
         'destroy' { Invoke-Destroy -ConfirmInstance $ConfirmInstance }

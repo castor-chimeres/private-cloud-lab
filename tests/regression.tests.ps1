@@ -407,6 +407,137 @@ try {
         "tag=$($spec.Tag) packages=$($lockLines.Count)"
     }
 
+    # =========================================================================
+    # J1 platform modules: registry (L02), gateway (L03), PostgreSQL
+    # =========================================================================
+    Run-Test -Category 'J1-Images' -Name 'Image references must be pinned by exact digest; every J1 module image is locked' {
+        foreach ($good in @(('registry:3.1.4@sha256:' + ('a' * 64)), ('localhost:5000/j1/hello@sha256:' + ('0' * 64)))) {
+            Assert-True (Test-ImageReferencePinned -Reference $good) "accepted: $good"
+        }
+        foreach ($bad in @('registry:3.1.4', 'localhost:5000/j1/hello:latest', ('x@sha256:' + ('a' * 63)), ('x@sha256:' + ('A' * 64)), ('x@sha512:' + ('a' * 64)), '')) {
+            Assert-True (-not (Test-ImageReferencePinned -Reference $bad)) "rejected: '$bad'"
+        }
+        $lock = Get-Content -LiteralPath (Join-Path $repoRoot 'dependencies.lock.json') -Raw | ConvertFrom-Json
+        foreach ($m in @('registry', 'gateway', 'postgres')) {
+            $locked = @($lock.containerImages."module:$m" | ForEach-Object { $_.image })
+            Assert-True ($locked.Count -gt 0) "module:$m images are listed in dependencies.lock.json"
+            foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $repoRoot "modules/$m/manifests") -Filter '*.yaml' -File)) {
+                foreach ($ref in (Get-ManifestImageReferences -Text ([IO.File]::ReadAllText($f.FullName)))) {
+                    Assert-True (Test-ImageReferencePinned -Reference $ref) "$($f.Name): '$ref' not pinned by digest"
+                    Assert-True ($locked -contains $ref) "$($f.Name): '$ref' not recorded in the lockfile"
+                }
+            }
+        }
+        Assert-True ((@($lock.containerImages.'module:registry' | ForEach-Object { $_.image })) -contains $script:RegistryRelayImage) 'Registry relay image locked'
+        Assert-True (Test-ImageReferencePinned -Reference $script:RegistryRelayImage) 'Registry relay image pinned'
+        $art = @($lock.artifacts | Where-Object { $_.id -eq 'gateway-api' })
+        Assert-Equal $art.Count 1 'gateway-api CRD artifact locked once'
+        Assert-Equal $art[0].scope 'module:gateway' 'gateway-api scope'
+    }
+
+    Run-Test -Category 'J1-Gateway' -Name 'Platform owns GatewayClass/Gateway; routes only from labelled namespaces; students get HTTPRoute-only RBAC' {
+        $t = [IO.File]::ReadAllText((Join-Path $repoRoot 'modules/gateway/manifests/traefik.yaml'))
+        Assert-True ($t -match '(?ms)kind: GatewayClass.*?name: pcl-gateway.*?controllerName: traefik\.io/gateway-controller') 'GatewayClass pcl-gateway bound to Traefik'
+        Assert-True ($t -match '(?ms)kind: Gateway\s*\nmetadata:\s*\n\s*name: shared\s*\n\s*namespace: pcl-gateway') 'Shared Gateway lives in the platform namespace'
+        Assert-True ($t -match '(?ms)from: Selector\s*\n\s*selector:\s*\n\s*matchLabels:\s*\n\s*private-cloud-lab\.io/gateway-access: "true"') 'allowedRoutes restricted to labelled namespaces'
+        Assert-True ($t -notmatch 'from: All') 'No listener accepts routes from all namespaces'
+        Assert-True ($t -match '(?ms)name: pcl-httproute-editor.*?resources: \[httproutes\]\s*\n\s*verbs: \[get, list, watch, create, update, patch, delete\].*?resources: \[gateways, gatewayclasses\]\s*\n\s*verbs: \[get, list, watch\]') 'Students may edit HTTPRoutes and only read Gateways'
+        Assert-True ($t -notmatch '(?m)^\s*type:\s*(NodePort|LoadBalancer)') 'Gateway Service not exposed beyond ClusterIP'
+        $app = [IO.File]::ReadAllText((Join-Path $repoRoot 'modules/gateway/gitops/application.yaml'))
+        Assert-True ($app -match 'upstream-charts\.git' -and $app -match 'path: manifests/gateway-api') 'Gateway API CRDs come from the pinned upstream-charts repository'
+        $ex = [IO.File]::ReadAllText((Join-Path $repoRoot 'docs/j1/examples/hello/app.yaml'))
+        Assert-True ($ex -match 'kind: HTTPRoute' -and $ex -match 'namespace: pcl-gateway' -and $ex -notmatch 'kind: Gateway\s*\n') 'Student example uses an HTTPRoute attached to the shared Gateway only'
+    }
+
+    Run-Test -Category 'J1-Registry' -Name 'Registry relay is ownership-bound: foreign container refused/left untouched, own container recreated' {
+        [void](Initialize-LabContext -Instance 'reg-relay-test')
+        Write-TestInstanceMetadata -ContainerId ('a' * 64)
+        $script:MockRelayLabel = 'ffffffff-0000-0000-0000-000000000000'
+        $calls = [System.Collections.Generic.List[string]]::new()
+        function Get-MinikubeProfiles { return @([pscustomobject]@{ Name = 'reg-relay-test' }) }
+        function Get-RuntimeContainerId { return ('a' * 64) }
+        function Assert-LabContext { }
+        function Invoke-Native {
+            param([string]$File, [string[]]$Arguments, [string]$StandardInput, [string]$WorkingDirectory, [hashtable]$EnvironmentOverrides, [switch]$AllowFail, [switch]$Quiet, [switch]$StdoutOnly)
+            $global:LabExit = 0
+            $a = "$File $($Arguments -join ' ')"; $calls.Add($a)
+            if ($a -match 'container inspect --format \{\{index \.Config\.Labels') { return "$($script:MockRelayLabel)|true" }
+            if ($a -match 'NetworkSettings') { return '192.168.58.2' }
+            return ''
+        }
+        Assert-Throws -Action { Start-RegistryRelay } -ExpectedPattern 'not owned by instance'
+        Stop-RegistryRelay
+        Assert-True (-not ($calls | Where-Object { $_ -match 'container rm|docker run' })) 'Foreign relay container must never be removed or replaced'
+        $script:MockRelayLabel = '99999999-8888-7777-6666-555555555555'
+        $calls.Clear()
+        $ep = Start-RegistryRelay
+        Assert-Equal $ep "127.0.0.1:$([int](Get-LabConfig).Ports.Registry)" 'Push endpoint is the daemon loopback with the instance port'
+        $run = @($calls | Where-Object { $_ -match '^docker run' })
+        Assert-Equal $run.Count 1 'Relay started once'
+        Assert-True ($run[0] -match 'bind=127\.0\.0\.1' -and $run[0] -match 'io\.private-cloud-lab\.instance-uid=99999999' -and $run[0] -match [regex]::Escape($script:RegistryRelayImage)) 'Relay is loopback-only, labelled with the instance UID, pinned image'
+        $m = [IO.File]::ReadAllText((Join-Path $repoRoot 'modules/registry/manifests/registry.yaml'))
+        Assert-True ($m -notmatch '(?m)^\s*type:\s*(NodePort|LoadBalancer)' -and $m -notmatch 'hostPort') 'No NodePort/LoadBalancer/hostPort exposure for the registry'
+        $c = Initialize-LabContext -Instance 'reg-relay-test' -PortOffset 7
+        Assert-Equal ([int]$c.Ports.Registry) 5057 'Registry port follows PortOffset'
+        Assert-Equal ([int]$c.Ports.Gateway) 8095 'Gateway port follows PortOffset'
+    }
+
+    Run-Test -Category 'J1-Postgres' -Name 'Configurations A/B: isolated roles/databases, secret references only, values reused (never regenerated)' {
+        [void](Initialize-LabContext -Instance 'pg-secrets-test')
+        $init = [IO.File]::ReadAllText((Join-Path $repoRoot 'modules/postgres/manifests/postgres.yaml'))
+        foreach ($sql in @('REVOKE CONNECT ON DATABASE postgres FROM PUBLIC', 'REVOKE CONNECT ON DATABASE template1 FROM PUBLIC', 'CREATE DATABASE app_a OWNER app_a', 'CREATE DATABASE app_b OWNER app_b', 'REVOKE ALL ON DATABASE app_a FROM PUBLIC', 'REVOKE ALL ON DATABASE app_b FROM PUBLIC')) {
+            Assert-True ($init.Contains($sql)) "init SQL contains '$sql'"
+        }
+        Assert-True ($init -notmatch 'GRANT ') 'No cross grants between configurations'
+        Assert-True ($init -match "PASSWORD :'pw_a'" -and $init -notmatch "PASSWORD '[^:]") 'Role passwords come from secret-backed variables, never literals'
+        Assert-True ($init -match '(?ms)kind: NetworkPolicy.*?private-cloud-lab\.io/postgres-client: "true"') 'PostgreSQL reachable only from labelled namespaces'
+        $ns = [IO.File]::ReadAllText((Join-Path $repoRoot 'modules/postgres/manifests/namespaces.yaml'))
+        Assert-True ($ns -match '(?ms)name: j1-config-a.*?postgres-config: a' -and $ns -match '(?ms)name: j1-config-b.*?postgres-config: b') 'Distinct student namespaces A and B'
+        foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $repoRoot 'modules/postgres') -Recurse -File)) {
+            $txt = [IO.File]::ReadAllText($f.FullName)
+            Assert-True ($txt -notmatch '(?m)^\s*(PGPASSWORD|POSTGRES_PASSWORD|APP_[AB]_PASSWORD)\s*:\s*\S') "$($f.Name) must not contain password values"
+        }
+        $script:Captured = @{}
+        function Ensure-ManagedKubernetesSecret {
+            param([string]$Scope, [string]$Namespace, [string]$SecretName, [hashtable]$KeyGenerators)
+            $vals = @{}; foreach ($k in $KeyGenerators.Keys) { $vals[$k] = [string](& $KeyGenerators[$k]) }
+            $script:Captured["$Namespace/$SecretName"] = $vals
+        }
+        Ensure-PostgresModuleSecrets
+        $a = $script:Captured['j1-config-a/pcl-postgres-a']; $b = $script:Captured['j1-config-b/pcl-postgres-b']; $roles = $script:Captured['pcl-postgres/pcl-postgres-roles']
+        Assert-True ($null -ne $a -and $null -ne $b -and $null -ne $roles -and $null -ne $script:Captured['pcl-postgres/pcl-postgres-admin']) 'Four secrets in their own namespaces'
+        Assert-Equal $a.PGDATABASE 'app_a' 'A database'; Assert-Equal $a.PGUSER 'app_a' 'A role'
+        Assert-Equal $b.PGDATABASE 'app_b' 'B database'; Assert-Equal $b.PGUSER 'app_b' 'B role'
+        Assert-Equal $a.PGHOST 'postgres.pcl-postgres.svc.cluster.local' 'Documented host'; Assert-Equal $a.PGPORT '5432' 'Documented port'
+        Assert-Equal $a.PGPASSWORD $roles.APP_A_PASSWORD 'A secret matches the role created at init'
+        Assert-Equal $b.PGPASSWORD $roles.APP_B_PASSWORD 'B secret matches the role created at init'
+        Assert-True ($a.PGPASSWORD -cne $b.PGPASSWORD) 'A and B credentials differ'
+        # Existing local store: values are reused, never regenerated
+        Write-LocalSecretStore -Scope 'postgres' -Values @{ 'pcl-postgres-roles' = @{ APP_A_PASSWORD = 'keepA1234567890'; APP_B_PASSWORD = 'keepB1234567890' }; 'pcl-postgres-admin' = @{ POSTGRES_PASSWORD = 'keepAdmin123456' } } | Out-Null
+        Ensure-PostgresModuleSecrets
+        Assert-Equal $script:Captured['j1-config-a/pcl-postgres-a'].PGPASSWORD 'keepA1234567890' 'A credential reused from the protected store'
+        Assert-Equal $script:Captured['pcl-postgres/pcl-postgres-admin'].POSTGRES_PASSWORD 'keepAdmin123456' 'Admin credential reused'
+    }
+
+    Run-Test -Category 'J1-Snapshot' -Name 'Snapshot with registry/gateway/postgres enabled publishes their manifests only (no docs/examples, pinned sources)' {
+        [void](Initialize-LabContext -Instance 'snap-j1-test')
+        foreach ($m in @('registry', 'gateway', 'postgres')) { Set-ModuleActivation -Name $m -Enabled $true }
+        $snap = New-IsolatedGitOpsSnapshot -SourceRoot $repoRoot -IncludeWorkingTree -UpstreamRevisions @{ 'upstream-charts' = ('3' * 40) }
+        $clone = Get-BundleClone -BundlePath $snap.BundlePath -Destination (Join-Path $tempSandbox 'clone-j1')
+        $published = @(Get-RelativeFileList -Root $clone | Where-Object { -not $_.StartsWith('.git/') })
+        foreach ($req in @('modules/registry/manifests/registry.yaml', 'modules/gateway/manifests/traefik.yaml', 'modules/postgres/manifests/postgres.yaml', 'gitops/core/module-registry.yaml', 'gitops/core/module-gateway.yaml', 'gitops/core/module-postgres.yaml')) {
+            Assert-True ($published -contains $req) "'$req' published"
+        }
+        Assert-True (-not ($published | Where-Object { $_ -like 'docs/*' -or $_ -like 'modules/*/module.json' })) 'Docs and module descriptors are not published'
+        foreach ($app in @('gitops/core/module-registry.yaml', 'gitops/core/module-gateway.yaml', 'gitops/core/module-postgres.yaml')) {
+            foreach ($r in (Get-ApplicationTargetRevisions -Text ([IO.File]::ReadAllText((Join-Path $clone $app))))) {
+                Assert-True ($r.TargetRevision -match '^[0-9a-f]{40}$') "$app source '$($r.Repo)' not pinned"
+            }
+        }
+        Remove-Item -LiteralPath $snap.BundlePath -Force -ErrorAction SilentlyContinue
+        "$($published.Count) files published"
+    }
+
     Run-Test -Category 'L01.2-LongPaths' -Name 'Snapshot works when source, work root and staged file paths exceed 260 characters (Windows MAX_PATH)' {
         # Deterministic: process working directories stay below MAX_PATH (a hard Windows/.NET limit for cwd that no
         # Git setting can lift), while the repository-relative file path alone makes every full file path > 260 chars.
