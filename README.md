@@ -24,6 +24,7 @@ A lightweight, isolated, reproducible local Kubernetes and GitOps platform found
 - **kubectl** (`~v1.34.x`, matching cluster `v1.34.0` within +/-1 minor skew)
 - **Helm** `>= 3.16.0`
 - **Git** and **tar** (`bsdtar` / GNU `tar`)
+- **ss** (`iproute2`) on Linux, used to verify which process owns a forwarded port
 - Internet connectivity during initial dependency resolution and container image pulls (air-gapped installation is out of scope).
 
 Run `pwsh ./lab.ps1 doctor` to check all prerequisites without mutating host configuration.
@@ -32,10 +33,18 @@ Run `pwsh ./lab.ps1 doctor` to check all prerequisites without mutating host con
 
 ```powershell
 pwsh ./lab.ps1 doctor
+pwsh ./lab.ps1 deps            # Optional: pre-cache and SHA-256 verify core upstream dependencies
 pwsh ./lab.ps1 install
 pwsh ./lab.ps1 verify
 pwsh ./lab.ps1 argocd          # Opens loopback port-forward to https://127.0.0.1:8443
 ```
+
+### Windows & Ubuntu Installation / Distribution Notes
+
+- **Distribution**: clone the repository (`git clone <url>`) on Windows or Ubuntu (no Git submodules, no `vendor/` directory). Upstream charts/manifests are downloaded on demand by `pwsh ./lab.ps1 deps [-All]` (or `install`) and SHA-256 verified against `dependencies.lock.json` into `.work/cache/dependencies/`; `install` also builds the dedicated `pcl/git-source` image locally (`bootstrap/git-source/image/`) and loads it into Minikube.
+- **Windows**: requires PowerShell 7+ (`winget install --id Microsoft.PowerShell -e`; Windows PowerShell 5.1 is unsupported), Docker Desktop (WSL2 Linux engine running), `minikube >= 1.39.0`, `kubectl ~v1.34.x`, `helm >= 3.16.0`, `git`, and built-in `C:\Windows\System32\tar.exe`.
+- **Ubuntu**: requires PowerShell 7+ (`pwsh`), Docker Engine (`sudo systemctl start docker`, user able to access `/var/run/docker.sock` without `sudo`; cgroup v2 recommended), `minikube >= 1.39.0`, `kubectl ~v1.34.x`, `helm >= 3.16.0`, `git`, `tar`, `/bin/sh` (POSIX port-forward wrapper), `ss` (`iproute2`, mandatory and checked by `doctor`), `curl`, and optional `python3` (only for the fake-`kubectl` regression fixture in `tests/regression.tests.ps1`, skipped if absent).
+- **Isolation & limits**: always use `--kubeconfig .work/instances/<id>/kubeconfig --context <id>` for manual `kubectl` commands (`~/.kube/config` is never modified). For multiplatform behavior and current qualification boundaries, see [docs/troubleshooting/windows.md](docs/troubleshooting/windows.md) and [docs/validation-status.md](docs/validation-status.md).
 
 Multiple isolated instances can run on the same host using `-Instance` and `-PortOffset`:
 

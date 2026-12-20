@@ -11,20 +11,58 @@
 #   - schemaVersion 1 records are migrated only with proof (running cluster + matching in-cluster marker UID).
 
 function Get-MinikubeProfiles {
-    $raw = Invoke-Native -File 'minikube' -Arguments @('profile', 'list', '-o', 'json') -AllowFail -Quiet
-    if ([string]::IsNullOrWhiteSpace($raw)) { return @() }
-    try {
-        # Strip any non-JSON warning lines emitted by minikube before `{`
-        $idx = $raw.IndexOf('{')
-        if ($idx -lt 0) { return @() }
-        $parsed = $raw.Substring($idx) | ConvertFrom-Json
-        $valid = @()
-        if ($parsed.valid)   { $valid += @($parsed.valid) }
-        if ($parsed.invalid) { $valid += @($parsed.invalid) }
-        return $valid
-    } catch {
-        return @()
+    $raw = Invoke-Native -File 'minikube' `
+        -Arguments @('profile', 'list', '-o', 'json') `
+        -AllowFail -Quiet -StdoutOnly
+
+    if ($global:LabExit -ne 0) {
+        Stop-Lab "Minikube profile inventory failed."
     }
+
+    # Strict, fail-closed parsing: ConvertFrom-Json tolerates trailing commas and loose shapes, and an unreadable
+    # inventory must never be interpreted as "no profile" (that would authorize a creation). Anything but
+    # {"valid":[{"Name":"<non-empty>"},...],"invalid":[...]} is refused.
+    # JsonDocument keeps the LAST value of a repeated property (a second "valid" could hide a declared profile), but
+    # EnumerateObject yields every occurrence: any repeated property name (case-insensitive) is refused.
+    $assertUniqueProperties = {
+        param([System.Text.Json.JsonElement]$Element, [string]$Where)
+        $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($prop in $Element.EnumerateObject()) {
+            if (-not $seen.Add($prop.Name)) { throw "property '$($prop.Name)' is repeated in $Where" }
+        }
+    }
+    $profiles = [System.Collections.Generic.List[object]]::new()
+    try {
+        $doc = [System.Text.Json.JsonDocument]::Parse([string]$raw)
+        try {
+            $root = $doc.RootElement
+            if ($root.ValueKind -ne [System.Text.Json.JsonValueKind]::Object) { throw 'root is not an object' }
+            & $assertUniqueProperties $root 'the inventory root'
+            foreach ($section in @('valid', 'invalid')) {
+                $arr = [System.Text.Json.JsonElement]::new()
+                if (-not $root.TryGetProperty($section, [ref]$arr)) { throw "'$section' is missing" }
+                if ($arr.ValueKind -ne [System.Text.Json.JsonValueKind]::Array) { throw "'$section' is not an array" }
+                foreach ($entry in $arr.EnumerateArray()) {
+                    $nameEl = [System.Text.Json.JsonElement]::new()
+                    if ($entry.ValueKind -eq [System.Text.Json.JsonValueKind]::Object) { & $assertUniqueProperties $entry "an entry of '$section'" }
+                    if ($entry.ValueKind -ne [System.Text.Json.JsonValueKind]::Object -or
+                        -not $entry.TryGetProperty('Name', [ref]$nameEl) -or
+                        $nameEl.ValueKind -ne [System.Text.Json.JsonValueKind]::String -or
+                        [string]::IsNullOrWhiteSpace($nameEl.GetString())) {
+                        throw "an entry of '$section' has no usable Name"
+                    }
+                    $profiles.Add([pscustomobject]@{ Name = $nameEl.GetString() })
+                }
+            }
+        } finally {
+            $doc.Dispose()
+        }
+    }
+    catch {
+        Stop-Lab "Invalid Minikube profile inventory ($($_.Exception.Message)). Refusing to continue."
+    }
+
+    return $profiles.ToArray()
 }
 
 function Test-MinikubeProfileExists {

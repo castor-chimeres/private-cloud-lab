@@ -1043,6 +1043,293 @@ try {
 
         Assert-True ($global:LabExit -ne 0) 'Doctor must exit non-zero when tools are missing'
         Assert-True ($out -match 'MISSING prerequisite' -and $out -match 'Remediation:') 'Doctor must output explicit remediation guidance'
+        if (-not $IsWindows) { Assert-True ($out -match "MISSING prerequisite 'ss'") "Doctor must flag the missing 'ss' prerequisite on POSIX hosts" }
+    }
+
+    # ---- LINUX-01: portability regressions ----
+    Run-Test -Category 'LINUX-01-ProcessTree' -Name 'Get-ProcessTreeIds returns the HashSet itself (not its enumerated elements)' {
+        $ids = Get-ProcessTreeIds -RootPid $PID
+        Assert-True ($ids -is [System.Collections.Generic.HashSet[int]]) "Expected HashSet[int], got $($ids.GetType().FullName)"
+        Assert-True $ids.Contains([int]$PID) 'Tree must contain the root PID'
+        $solo = Get-ProcessTreeIds -RootPid 2147483000   # non-existent PID: single element must still be a HashSet
+        Assert-True ($solo -is [System.Collections.Generic.HashSet[int]] -and $solo.Count -eq 1) 'Single-element tree must stay a HashSet'
+    }
+
+    $mkInventory = {
+        param([string]$Raw, [int]$Exit = 0)
+        $script:fakeInv = @{ Raw = $Raw; Exit = $Exit }
+        function Invoke-Native { param([string]$File, [string[]]$Arguments, [string]$StandardInput, [string]$WorkingDirectory, [hashtable]$EnvironmentOverrides, [switch]$AllowFail, [switch]$Quiet, [switch]$StdoutOnly) $global:LabExit = $script:fakeInv.Exit; return $script:fakeInv.Raw }
+    }
+
+    Run-Test -Category 'LINUX-01-Inventory' -Name 'Minikube inventory without any profile yields an empty list (no error)' {
+        . $mkInventory '{"invalid":[],"valid":[]}'
+        $p = @(Get-MinikubeProfiles)
+        Assert-Equal $p.Count 0 'profile count'
+    }
+
+    Run-Test -Category 'LINUX-01-Inventory' -Name 'Minikube inventory reports valid and orphan (invalid) profiles' {
+        . $mkInventory '{"invalid":[{"Name":"orphan-x"}],"valid":[{"Name":"ok-x"}]}'
+        $names = @(Get-MinikubeProfiles | ForEach-Object { $_.Name }) | Sort-Object
+        Assert-Equal ($names -join ',') 'ok-x,orphan-x' 'valid + invalid profiles'
+    }
+
+    Run-Test -Category 'LINUX-01-Inventory' -Name 'Minikube inventory is fail-closed on invalid JSON, wrong schema and non-zero exit' {
+        foreach ($bad in @('not json at all', '{"valid":[]}', '[1,2]', '{"foo":1}')) {
+            . $mkInventory $bad
+            Assert-Throws -Action { Get-MinikubeProfiles } -ExpectedPattern 'Invalid Minikube profile inventory'
+        }
+        . $mkInventory '{"invalid":[],"valid":[]}' 1
+        Assert-Throws -Action { Get-MinikubeProfiles } -ExpectedPattern 'inventory failed'
+    }
+
+    Run-Test -Category 'LINUX-01-Inventory' -Name 'Invalid inventory forms refuse creation before any mutation; empty inventory authorizes; orphan profile is refused' {
+        [void](Initialize-LabContext -Instance 'inv-gate-test')
+        $script:invCalls = [System.Collections.Generic.List[string]]::new()
+        $script:invRaw = ''
+        function Invoke-Native { param([string]$File, [string[]]$Arguments, [string]$StandardInput, [string]$WorkingDirectory, [hashtable]$EnvironmentOverrides, [switch]$AllowFail, [switch]$Quiet, [switch]$StdoutOnly) $script:invCalls.Add("$File $($Arguments -join ' ')"); $global:LabExit = 0; return $script:invRaw }
+        $refused = [ordered]@{
+            'valid is a boolean'         = '{"valid":true,"invalid":[]}'
+            'entry without Name'         = '{"valid":[{"Status":"Running"}],"invalid":[]}'
+            'root is an array'           = '[{"Name":"inv-gate-test"}]'
+            'trailing comma'             = '{"valid":[],"invalid":[],}'
+            'entry with empty Name'      = '{"valid":[{"Name":" "}],"invalid":[]}'
+            'invalid is a string'        = '{"valid":[],"invalid":"x"}'
+            'valid repeated (last wins)' = '{"valid":[{"Name":"inv-gate-test"}],"invalid":[],"valid":[]}'
+            'invalid repeated'           = '{"valid":[],"invalid":[{"Name":"inv-gate-test"}],"invalid":[]}'
+            'Name repeated'              = '{"valid":[{"Name":"inv-gate-test","Name":"other"}],"invalid":[]}'
+        }
+        foreach ($case in $refused.GetEnumerator()) {
+            $script:invRaw = $case.Value
+            $script:invCalls.Clear()
+            Assert-Throws -Action { Assert-RuntimeOwnership -AllowCreate } -ExpectedPattern 'Invalid Minikube profile inventory'
+            Assert-Throws -Action { Start-RuntimeCluster -CalicoManifestPath (Join-Path $tempSandbox 'none.yaml') } -ExpectedPattern 'Invalid Minikube profile inventory'
+            $mut = @($script:invCalls | Where-Object { $_ -notmatch '^minikube profile list' })
+            Assert-True ($mut.Count -eq 0) "Case '$($case.Key)': no call other than the inventory is allowed (got: $($mut -join ' | '))"
+        }
+        # Witness: a valid empty inventory authorizes the creation path
+        $script:invRaw = '{"invalid":[],"valid":[]}'
+        $r = Assert-RuntimeOwnership -AllowCreate
+        Assert-True ($r.ProfileExists -eq $false) 'Empty inventory must authorize creation'
+        # Witness: an orphan (invalid) profile bearing our name without ownership record is refused
+        $script:invRaw = '{"invalid":[{"Name":"inv-gate-test"}],"valid":[]}'
+        Assert-Throws -Action { Assert-RuntimeOwnership -AllowCreate } -ExpectedPattern 'no Private Cloud Lab ownership record'
+    }
+
+    $newFakeKubectl = {
+        $bin = Join-Path $tempSandbox 'fakebin-pf'
+        New-Item -ItemType Directory -Force -Path $bin | Out-Null
+        $fake = Join-Path $bin 'kubectl'
+        # Fake kubectl (no cluster involved): listens on the forwarded port and writes to stdout/stderr like kubectl does;
+        # like a Go program it dies as soon as a write on a broken stdout/stderr pipe fails.
+        Set-Content -LiteralPath $fake -Encoding utf8NoBOM -Value @'
+#!/usr/bin/env python3
+import os, socket, sys, time
+spec = sys.argv[sys.argv.index('port-forward') + 2]
+port = int(spec.split(':')[0])
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(('127.0.0.1', port)); s.listen(8); s.setblocking(False)
+d = os.environ.get('PCL_FIXTURE_PIDDIR')
+if d:
+    st = open('/proc/self/stat').read()
+    open(os.path.join(d, '%d.pid' % port), 'w').write('%d %s' % (os.getpid(), st[st.rindex(')') + 2:].split()[19]))
+while True:
+    for fd in (1, 2):
+        try: os.write(fd, b'Handling connection for %d\n' % port)
+        except OSError: os._exit(141)
+    try: s.accept()[0].close()
+    except BlockingIOError: pass
+    time.sleep(0.3)
+'@
+        & chmod +x $fake
+        $script:fixtureBin = $bin; $script:fixtureFake = $fake
+        $env:PCL_FIXTURE_PIDDIR = $bin
+    }
+
+    # Fixture process identity (never a pattern): PID + kernel start time recorded by the fixture itself + command line
+    # holding this run's unique fixture path and port. Anything else (foreign process, recycled PID) is never touched.
+    function Get-VerifiedFixturePid {
+        param([Parameter(Mandatory)][int]$Port)
+        $f = Join-Path $script:fixtureBin "$Port.pid"
+        if (-not (Test-Path -LiteralPath $f)) { return $null }
+        $parts = @((Get-Content -LiteralPath $f -Raw).Trim() -split '\s+')
+        if ($parts.Count -ne 2) { return $null }
+        $fpid = [int]$parts[0]
+        if (-not (Test-Path -LiteralPath "/proc/$fpid/stat")) { return $null }
+        $st = Get-Content -LiteralPath "/proc/$fpid/stat" -Raw
+        $ticks = ($st.Substring($st.LastIndexOf(')') + 2) -split ' ')[19]
+        if ($ticks -cne $parts[1]) { return $null }
+        $cmd = Get-ProcessCommandLineSafe -ProcessId $fpid
+        if ($cmd -and $cmd.Contains($script:fixtureFake) -and $cmd.Contains("${Port}:80")) { return $fpid }
+        return $null
+    }
+    function Stop-VerifiedFixture {
+        param([Parameter(Mandatory)][int]$Port)
+        $fpid = Get-VerifiedFixturePid -Port $Port
+        if ($fpid) { Stop-Process -Id $fpid -Force -ErrorAction SilentlyContinue }
+    }
+
+    Run-Test -Category 'LINUX-01-PortForward' -Name 'Port-forward survives the exit of the launching pwsh process (POSIX)' {
+        if ($IsWindows) { Skip-Test 'POSIX-only behaviour (pipe/SIGPIPE on pwsh exit)' }
+        if (-not (Test-Tool -Name 'python3') -or -not (Test-Tool -Name 'sh')) { Skip-Test 'python3/sh absent: fake kubectl cannot run' }
+        . $newFakeKubectl
+        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+        $listener.Start(); $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port; $listener.Stop()
+        $helper = Join-Path $tempSandbox 'pf-launcher.ps1'
+        Set-Content -LiteralPath $helper -Encoding utf8NoBOM -Value @'
+param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][int]$Port)
+$ErrorActionPreference = 'Stop'
+. (Join-Path $RepoRoot 'scripts/lib.ps1')
+[void](Initialize-LabContext -Instance 'pf-persist-test')
+Start-PortForward -Name 'persist' -Namespace 'default' -Service 'svc' -LocalPort $Port -RemotePort 80
+'@
+        $savedPath = $env:PATH
+        $pfPid = $null
+        try {
+            $env:PATH = "$bin$([IO.Path]::PathSeparator)$savedPath"
+            $out = & pwsh -NoProfile -File $helper -RepoRoot $repoRoot -Port $port 2>&1 | Out-String   # this pwsh has exited when the call returns
+            Assert-True ($LASTEXITCODE -eq 0) "Launcher failed: $out"
+            $meta = Get-Content -LiteralPath (Join-Path $script:WorkRoot 'instances/pf-persist-test/pids/pf-persist.json') -Raw | ConvertFrom-Json
+            $pfPid = [int]$meta.pid
+            Start-Sleep -Seconds 2   # several write cycles after the launcher is gone
+            Assert-True ($null -ne (Get-Process -Id $pfPid -ErrorAction SilentlyContinue)) 'Port-forward process must outlive the launching pwsh'
+            Assert-True (Test-LocalPort -Port $port) 'Forwarded port must still accept connections after the launcher exited'
+            $log = Join-Path $script:WorkRoot 'instances/pf-persist-test/logs/pf-persist.out.log'
+            Assert-True ((Test-Path -LiteralPath $log) -and (Get-Content -LiteralPath $log -Raw) -match 'Handling connection') 'Child stdout must be captured in the instance log file'
+        } finally {
+            $env:PATH = $savedPath
+            Stop-VerifiedFixture -Port $port
+        }
+    }
+
+    Run-Test -Category 'LINUX-01-PortForward' -Name 'Port-forward is refused and its process stopped when listener ownership cannot be verified (fail-closed)' {
+        if ($IsWindows) { Skip-Test 'POSIX fake kubectl' }
+        if (-not (Test-Tool -Name 'python3') -or -not (Test-Tool -Name 'sh')) { Skip-Test 'python3/sh absent: fake kubectl cannot run' }
+        . $newFakeKubectl
+        [void](Initialize-LabContext -Instance 'pf-unverified-test')
+        $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0); $l.Start(); $port = ([System.Net.IPEndPoint]$l.LocalEndpoint).Port; $l.Stop()
+        function Get-ListeningProcessIds { param([int]$Port) return $null }   # ownership cannot be proven (e.g. 'ss' missing)
+        # Witness: an unrelated process whose command line carries the very same pattern ('<fixture> ... <port>:80').
+        # A pattern-based cleanup (pkill -f) would kill it; the identity-verified cleanup must not.
+        $decoy = Start-Process -FilePath 'python3' -PassThru -ArgumentList (ConvertTo-NativeCommandLine -Arguments @('-c', 'import time; time.sleep(300)', $script:fixtureFake, "${port}:80"))
+        $savedPath = $env:PATH
+        try {
+            $env:PATH = "$bin$([IO.Path]::PathSeparator)$savedPath"
+            Assert-Throws -Action { Start-PortForward -Name 'unverified' -Namespace 'default' -Service 'svc' -LocalPort $port -RemotePort 80 } -ExpectedPattern 'cannot be verified'
+            Start-Sleep -Milliseconds 500
+            Assert-True ($null -eq (Get-VerifiedFixturePid -Port $port)) 'The launched port-forward process must be stopped'
+            Assert-True (-not (Test-Path -LiteralPath (Join-Path $script:InstancePidDir 'pf-unverified.json'))) 'No PID metadata may remain'
+            Assert-True (-not (Test-LocalPort -Port $port)) 'The port must not stay served'
+        } finally {
+            $env:PATH = $savedPath
+            Stop-VerifiedFixture -Port $port
+            $decoy.Refresh()
+            $decoyAlive = -not $decoy.HasExited
+            if ($decoyAlive) { $decoy.Kill(); $decoy.WaitForExit() }
+            if (-not $decoyAlive) { throw "Same-pattern witness process (PID $($decoy.Id)) was killed by the test cleanup" }
+        }
+        "same-pattern witness PID $($decoy.Id) survived the identity-verified cleanup"
+    }
+
+    Run-Test -Category 'LINUX-01-PortForward' -Name 'Reuse of an existing port-forward requires listener ownership; unknown/foreign proof refused, pre-existing process untouched' {
+        if ($IsWindows) { Skip-Test 'POSIX process fixture' }
+        [void](Initialize-LabContext -Instance 'pf-reuse-test')
+        New-Item -ItemType Directory -Force -Path $script:InstancePidDir | Out-Null
+        $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0); $l.Start(); $port = ([System.Net.IPEndPoint]$l.LocalEndpoint).Port; $l.Stop()
+        $sleeper = Start-Process -FilePath 'sleep' -ArgumentList '300' -PassThru
+        $metaFile = Join-Path $script:InstancePidDir 'pf-reuse.json'
+        try {
+            [ordered]@{ pid = $sleeper.Id; processName = 'kubectl'; startTimeUnixMs = 0; instanceName = 'pf-reuse-test'; localPort = $port; kubeconfigPath = $script:Kubeconfig } | ConvertTo-Json | Set-Content -LiteralPath $metaFile -Encoding utf8NoBOM
+            function Test-OwnedPortForwardProcess { param($PidMetadata) return $true }   # metadata proof assumed: only the listener proof is under test
+            function Test-LocalPort { param([int]$Port) return $true }
+            $reuse = { Start-PortForward -Name 'reuse' -Namespace 'default' -Service 'svc' -LocalPort $port -RemotePort 80 }
+
+            function Get-ListeningProcessIds { param([int]$Port) return $null }
+            Assert-Throws -Action $reuse -ExpectedPattern 'cannot be verified'
+            $sleeper.Refresh(); Assert-True (-not $sleeper.HasExited) 'Unknown proof: the pre-existing process must not be stopped'
+            Assert-True (Test-Path -LiteralPath $metaFile) 'Unknown proof: metadata must be kept'
+
+            function Get-ListeningProcessIds { param([int]$Port) return ,@([int]$PID) }   # a foreign PID owns the port
+            Assert-Throws -Action $reuse -ExpectedPattern 'not by the recorded port-forward'
+            $sleeper.Refresh(); Assert-True (-not $sleeper.HasExited) 'Foreign proof: the pre-existing process must not be stopped'
+            Assert-True (Test-Path -LiteralPath $metaFile) 'Foreign proof: metadata must be kept'
+
+            function Get-ListeningProcessIds { param([int]$Port) return ,@([int]$sleeper.Id) }   # the recorded process owns the port
+            & $reuse
+            $sleeper.Refresh(); Assert-True (-not $sleeper.HasExited) 'Proven reuse keeps the process'
+        } finally {
+            if (-not $sleeper.HasExited) { $sleeper.Kill(); $sleeper.WaitForExit() }
+        }
+    }
+
+    Run-Test -Category 'LINUX-01-PortForward' -Name 'Listener lookup distinguishes a free port, an owned LISTEN socket and a LISTEN socket whose owner is hidden' {
+        if ($IsWindows) { Skip-Test "'ss' parsing is POSIX-only" }
+        function Test-Tool { param([string]$Name) return $true }
+        $script:ssOut = ''
+        function Invoke-Native { param([string]$File, [string[]]$Arguments, [string]$StandardInput, [string]$WorkingDirectory, [hashtable]$EnvironmentOverrides, [switch]$AllowFail, [switch]$Quiet, [switch]$StdoutOnly) $global:LabExit = 0; return $script:ssOut }
+        $script:ssOut = ''
+        $r = Get-ListeningProcessIds -Port 5555
+        Assert-True ($null -ne $r -and @($r).Count -eq 0) 'No LISTEN line => verified free (empty array)'
+        $script:ssOut = 'LISTEN 0 4096 127.0.0.1:5555 0.0.0.0:* users:(("kubectl",pid=4242,fd=7))'
+        $r = Get-ListeningProcessIds -Port 5555
+        Assert-True (@($r).Count -eq 1 -and @($r)[0] -eq 4242) 'LISTEN line with pid => that pid'
+        $script:ssOut = 'LISTEN 0 4096 127.0.0.1:5555 0.0.0.0:*'
+        Assert-True ($null -eq (Get-ListeningProcessIds -Port 5555)) 'LISTEN line without pid => unknown proof ($null), never "free"'
+        $script:ssOut = "LISTEN 0 4096 127.0.0.1:5555 0.0.0.0:* users:((`"kubectl`",pid=4242,fd=7))`nLISTEN 0 4096 [::1]:5555 [::]:*"
+        Assert-True ($null -eq (Get-ListeningProcessIds -Port 5555)) 'One hidden owner among several sockets => unknown proof'
+    }
+
+    Run-Test -Category 'LINUX-01-PortForward' -Name 'Start-PortForward restores pre-existing PCL_PF_OUT / PCL_PF_ERR instead of erasing them' {
+        if ($IsWindows) { Skip-Test 'POSIX launcher only' }
+        if (-not (Test-Tool -Name 'python3') -or -not (Test-Tool -Name 'sh')) { Skip-Test 'python3/sh absent: fake kubectl cannot run' }
+        . $newFakeKubectl
+        [void](Initialize-LabContext -Instance 'pf-env-test')
+        $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0); $l.Start(); $port = ([System.Net.IPEndPoint]$l.LocalEndpoint).Port; $l.Stop()
+        $savedPath = $env:PATH; $savedOut = $env:PCL_PF_OUT; $savedErr = $env:PCL_PF_ERR
+        $pfPid = $null
+        try {
+            $env:PATH = "$bin$([IO.Path]::PathSeparator)$savedPath"
+            $env:PCL_PF_OUT = 'caller-out-value'; $env:PCL_PF_ERR = 'caller-err-value'
+            Start-PortForward -Name 'envtest' -Namespace 'default' -Service 'svc' -LocalPort $port -RemotePort 80
+            $pfPid = [int]((Get-Content -LiteralPath (Join-Path $script:InstancePidDir 'pf-envtest.json') -Raw | ConvertFrom-Json).pid)
+            Assert-Equal $env:PCL_PF_OUT 'caller-out-value' 'PCL_PF_OUT restored'
+            Assert-Equal $env:PCL_PF_ERR 'caller-err-value' 'PCL_PF_ERR restored'
+            # (the python3 stand-in does not pass the 'kubectl' process-name ownership proof, so stop it directly)
+            Stop-VerifiedFixture -Port $port; Start-Sleep -Milliseconds 500
+            Remove-Item -LiteralPath (Join-Path $script:InstancePidDir 'pf-envtest.json') -Force
+            # Unset beforehand => still unset afterwards
+            Remove-Item Env:PCL_PF_OUT, Env:PCL_PF_ERR -ErrorAction SilentlyContinue
+            Start-PortForward -Name 'envtest' -Namespace 'default' -Service 'svc' -LocalPort $port -RemotePort 80
+            $pfPid = [int]((Get-Content -LiteralPath (Join-Path $script:InstancePidDir 'pf-envtest.json') -Raw | ConvertFrom-Json).pid)
+            Assert-True ($null -eq $env:PCL_PF_OUT -and $null -eq $env:PCL_PF_ERR) 'Variables unset before must stay unset'
+        } finally {
+            $env:PATH = $savedPath
+            if ($null -ne $savedOut) { $env:PCL_PF_OUT = $savedOut } else { Remove-Item Env:PCL_PF_OUT -ErrorAction SilentlyContinue }
+            if ($null -ne $savedErr) { $env:PCL_PF_ERR = $savedErr } else { Remove-Item Env:PCL_PF_ERR -ErrorAction SilentlyContinue }
+            Stop-VerifiedFixture -Port $port
+        }
+    }
+
+    Run-Test -Category 'LINUX-01-PortForward' -Name 'Listener lookup on a free port returns an empty array (verified: nobody listens), not $null (cannot tell)' {
+        if ($IsWindows -or -not (Test-Tool -Name 'ss')) { Skip-Test "'ss' unavailable" }
+        $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0); $l.Start(); $port = ([System.Net.IPEndPoint]$l.LocalEndpoint).Port; $l.Stop()
+        $r = Get-ListeningProcessIds -Port $port
+        Assert-True ($null -ne $r -and @($r).Count -eq 0) 'A free port must yield an empty array so the failure is reported as foreign/absent listener, not as unverifiable'
+    }
+
+    Run-Test -Category 'LINUX-01-PortForward' -Name 'Launcher helper receives paths as parameters: a repository path containing an apostrophe works' {
+        $odd = Join-Path $tempSandbox "it's a repo"
+        New-Item -ItemType Directory -Force -Path (Join-Path $odd 'scripts') | Out-Null
+        Copy-Item -Path (Join-Path $repoRoot 'scripts/*') -Destination (Join-Path $odd 'scripts') -Recurse
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'lab.config.json') -Destination $odd
+        $helper = Join-Path $tempSandbox 'odd-path-helper.ps1'
+        Set-Content -LiteralPath $helper -Encoding utf8NoBOM -Value @'
+param([Parameter(Mandatory)][string]$RepoRoot)
+$ErrorActionPreference = 'Stop'
+. (Join-Path $RepoRoot 'scripts/lib.ps1')
+'loaded-ok'
+'@
+        $out = (& pwsh -NoProfile -File $helper -RepoRoot $odd 2>&1 | Out-String)
+        Assert-True ($LASTEXITCODE -eq 0 -and $out -match 'loaded-ok') "Helper must run with an apostrophe in the path: $out"
     }
 
     Run-Test -Category 'L01.1-Kubeconfig' -Name 'Doctor never reads the global ~/.kube/config' {

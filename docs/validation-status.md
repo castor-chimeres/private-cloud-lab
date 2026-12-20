@@ -12,6 +12,6 @@
 
 ## Unverified / Out of Scope in L01
 
-- **Native Linux / WSL2 Linux `pwsh` Execution**: Not tested on a Linux host in L01; cross-platform code paths are statically implemented and awaiting Linux qualification.
+- **Native Linux / Ubuntu `pwsh` Execution & LINUX-01 Port-Forward Fix**: Cross-platform code paths and the LINUX-01 POSIX `Start-PortForward` fix (`/bin/sh` wrapper with `exec`, file redirection, `HUP` trap, mandatory `ss` check in `doctor`, and fail-closed refusal/kill when listener ownership cannot be verified; Windows branch unchanged) are implemented. The POSIX port-forward fix has been **qualified with a real `kubectl` on a dedicated disposable Minikube instance (reduced fixture, not a full Calico/Argo CD stack)**; full end-to-end Calico/Argo CD stack qualification on Ubuntu/Linux and **post-LINUX-01 re-execution on native Windows** remain pending. The unit persistence regression test relies on a `python3` fake `kubectl` fixture (`SKIP`ped if `python3` or `sh` is absent).
 - **Multi-Node (`multinode`) Profile & Live `litmus` / `podtato-head` Cluster Deployment**: Upstream charts, Kustomize catalog (53 faults), and Podtato-head patch renders were verified offline; live multi-node cluster deployment was not executed in L01.
 - **Future Capabilities (`D01`, `D04`)**: Local OCI registry, Traefik Gateway API, CloudNativePG PostgreSQL, observability stack, messaging, IAM, service mesh, and FaaS are intentionally out of scope for L01.

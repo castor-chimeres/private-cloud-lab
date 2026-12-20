@@ -752,21 +752,29 @@ function Get-ProcessTreeIds {
             [void]$ids.Add([int]$c)
         }
     }
-    return $ids
+    return ,$ids
 }
 
 function Get-ListeningProcessIds {
-    # Returns PIDs listening on 127.0.0.1:<Port>, or $null when the platform cannot tell (ownership then unverified).
+    # Returns the PIDs listening on 127.0.0.1:<Port> (an EMPTY array when nobody listens), or $null when the platform
+    # cannot tell (ownership then unverified): no tool, tool failure, or a LISTEN socket whose owner is not disclosed.
     param([Parameter(Mandatory)][int]$Port)
     if ($IsWindows) {
         if (-not (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue)) { return $null }
         $conns = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
-        return @($conns | ForEach-Object { [int]$_.OwningProcess } | Sort-Object -Unique)
+        return ,@($conns | ForEach-Object { [int]$_.OwningProcess } | Sort-Object -Unique)
     }
     if (Test-Tool -Name 'ss') {
         $out = Invoke-Native -File 'ss' -Arguments @('-H', '-l', '-t', '-n', '-p', "sport = :$Port") -AllowFail -Quiet
         if ($global:LabExit -ne 0) { return $null }
-        return @([regex]::Matches([string]$out, 'pid=(\d+)') | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Unique)
+        $pids = [System.Collections.Generic.List[int]]::new()
+        foreach ($line in ([string]$out -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })) {
+            $m = [regex]::Matches($line, 'pid=(\d+)')
+            # A LISTEN line without pid=: a socket exists but its owner is hidden (other user / no privilege) => unknown proof.
+            if ($m.Count -eq 0) { return $null }
+            foreach ($x in $m) { $pids.Add([int]$x.Groups[1].Value) }
+        }
+        return ,@($pids | Sort-Object -Unique)
     }
     return $null
 }
@@ -819,16 +827,32 @@ function Start-PortForward {
     $metaFile = Join-Path $script:InstancePidDir "pf-$Name.json"
 
     if (Test-Path -LiteralPath $metaFile) {
+        $reuseRefusal = $null
+        $reused = $false
         try {
             $oldMeta = Get-Content -LiteralPath $metaFile -Raw -Encoding utf8 | ConvertFrom-Json
             if (Test-OwnedPortForwardProcess -PidMetadata $oldMeta) {
                 if ([int]$oldMeta.localPort -eq $LocalPort -and (Test-LocalPort -Port $LocalPort)) {
-                    Write-Log "Port-forward '$Name' already active on 127.0.0.1:$LocalPort (PID $($oldMeta.pid))."
-                    return
+                    # Reuse requires the same listener-ownership proof as a fresh launch. An unknown or foreign proof is
+                    # refused WITHOUT touching the pre-existing process or its metadata.
+                    $reuseListeners = Get-ListeningProcessIds -Port $LocalPort
+                    if ($null -eq $reuseListeners) {
+                        $reuseRefusal = "Listener ownership of 127.0.0.1:$LocalPort cannot be verified on this host (Linux requires 'ss' from iproute2 and permission to read socket owners); existing port-forward '$Name' (PID $($oldMeta.pid)) is NOT reused and left untouched."
+                    } elseif (-not (@($reuseListeners | Where-Object { (Get-ProcessTreeIds -RootPid ([int]$oldMeta.pid)).Contains([int]$_) }).Count -gt 0)) {
+                        $reuseRefusal = "Port 127.0.0.1:$LocalPort is served by PID(s) $(@($reuseListeners) -join ', '), not by the recorded port-forward '$Name' (PID $($oldMeta.pid)); it is NOT reused and left untouched."
+                    } else {
+                        $reused = $true
+                    }
+                } else {
+                    Stop-Process -Id ([int]$oldMeta.pid) -Force -ErrorAction SilentlyContinue
                 }
-                Stop-Process -Id ([int]$oldMeta.pid) -Force -ErrorAction SilentlyContinue
             }
         } catch { }
+        if ($reuseRefusal) { Stop-Lab $reuseRefusal }
+        if ($reused) {
+            Write-Log "Port-forward '$Name' already active on 127.0.0.1:$LocalPort (PID $($oldMeta.pid))."
+            return
+        }
         Remove-Item -LiteralPath $metaFile -Force -ErrorAction SilentlyContinue
     }
 
@@ -844,20 +868,47 @@ function Start-PortForward {
     # Single pre-quoted command line: Start-Process joins array arguments with spaces WITHOUT quoting,
     # which breaks kubeconfig paths containing spaces. Output goes to per-instance log files (no console noise).
     New-Item -ItemType Directory -Force -Path $script:InstanceLogDir | Out-Null
-    $startParams = @{
-        FilePath               = 'kubectl'
-        ArgumentList           = (ConvertTo-NativeCommandLine -Arguments $pfArgs)
-        PassThru               = $true
-        RedirectStandardOutput = (Join-Path $script:InstanceLogDir "pf-$Name.out.log")
-        RedirectStandardError  = (Join-Path $script:InstanceLogDir "pf-$Name.err.log")
-    }
+    $outLog = Join-Path $script:InstanceLogDir "pf-$Name.out.log"
+    $errLog = Join-Path $script:InstanceLogDir "pf-$Name.err.log"
+    $restorePfEnv = $false
     if ($IsWindows) {
-        $startParams.WindowStyle = 'Hidden'
+        $startParams = @{
+            FilePath               = 'kubectl'
+            ArgumentList           = (ConvertTo-NativeCommandLine -Arguments $pfArgs)
+            PassThru               = $true
+            RedirectStandardOutput = $outLog
+            RedirectStandardError  = $errLog
+            WindowStyle            = 'Hidden'
+        }
+    } else {
+        # POSIX: Start-Process -Redirect* connects the child to pipes drained by the pwsh process. Once pwsh exits
+        # nobody reads them, and kubectl (Go) is killed by SIGPIPE/EPIPE on its next stdout/stderr write
+        # ("Handling connection ..."). Redirect to the log files inside the child (same PID after exec) instead,
+        # detach stdin, and ignore SIGHUP so closing the terminal does not kill the forward.
+        $shScript = 'trap "" HUP; exec "$@" </dev/null >>"$PCL_PF_OUT" 2>>"$PCL_PF_ERR"'
+        $prevPfOut = $env:PCL_PF_OUT
+        $prevPfErr = $env:PCL_PF_ERR
+        $restorePfEnv = $true
+        $env:PCL_PF_OUT = $outLog
+        $env:PCL_PF_ERR = $errLog
+        $startParams = @{
+            FilePath     = '/bin/sh'
+            ArgumentList = (ConvertTo-NativeCommandLine -Arguments (@('-c', $shScript, 'sh', 'kubectl') + $pfArgs))
+            PassThru     = $true
+        }
     }
-    $proc = Start-Process @startParams
+    try {
+        $proc = Start-Process @startParams
+    } finally {
+        if ($restorePfEnv) {
+            # Restore (never erase) values the caller may have set before us
+            if ($null -ne $prevPfOut) { $env:PCL_PF_OUT = $prevPfOut } else { Remove-Item Env:PCL_PF_OUT -ErrorAction SilentlyContinue }
+            if ($null -ne $prevPfErr) { $env:PCL_PF_ERR = $prevPfErr } else { Remove-Item Env:PCL_PF_ERR -ErrorAction SilentlyContinue }
+        }
+    }
     $meta = [ordered]@{
         pid             = $proc.Id
-        processName     = $proc.ProcessName
+        processName     = 'kubectl'   # on POSIX the PID is /bin/sh until exec; ownership checks require the kubectl name
         startTimeUnixMs = ([DateTimeOffset]$proc.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds()
         startTimeUtc    = $proc.StartTime.ToUniversalTime().ToString('o')
         instanceName    = $script:InstanceName
@@ -892,12 +943,11 @@ function Start-PortForward {
             Stop-Lab "Port 127.0.0.1:$LocalPort is served by PID(s) $($listeners -join ', '), not by the port-forward started for '$Name' (PID $($proc.Id)). Aborting."
         }
     } else {
-        Start-Sleep -Milliseconds 800
-        if ($proc.HasExited) {
-            Remove-Item -LiteralPath $metaFile -Force -ErrorAction SilentlyContinue
-            Stop-Lab "Port-forward '$Name' exited right after start; 127.0.0.1:$LocalPort is served by another process."
-        }
-        Write-Log "Listener ownership of 127.0.0.1:$LocalPort could not be verified on this platform (process alive check only)." 'WARN'
+        # Fail-closed: without proof that the port is served by the process we started (e.g. 'ss' missing on Linux), a
+        # foreign listener cannot be excluded, so the forward is refused rather than accepted on mere process survival.
+        if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+        Remove-Item -LiteralPath $metaFile -Force -ErrorAction SilentlyContinue
+        Stop-Lab "Listener ownership of 127.0.0.1:$LocalPort cannot be verified on this host (Linux requires 'ss' from iproute2; Windows requires Get-NetTCPConnection). Port-forward '$Name' refused and its process stopped."
     }
     Write-Log "Port-forward '$Name' active: 127.0.0.1:$LocalPort -> $Namespace/${Service}:$RemotePort (PID $($proc.Id))." 'OK'
 }

@@ -46,7 +46,7 @@ spec:
   hostnames: ["hello.<id>.localtest.me"]
   rules: [{backendRefs: [{name: hello, port: 80}]}]
 ```
-Accès depuis Windows :
+Accès depuis l'hôte :
 ```powershell
 pwsh ./lab.ps1 gateway -Instance <id> -PortOffset <n>       # port-forward 127.0.0.1:<8088+n> (reste actif)
 curl.exe http://hello.<id>.localtest.me:<8088+n>/            # localtest.me résout vers 127.0.0.1 (DNS public)
@@ -83,6 +83,6 @@ L'initialisation des rôles et des bases n'a lieu que sur un volume vide.
 - Registre sans authentification, accessible depuis les pods via `<IP du nœud>:5000` (lab mono-utilisateur) ;
   pull pris en charge sur un seul nœud (profil `minimal`).
 - Gateway en HTTP seulement (pas de TLS) ; `localtest.me` nécessite une résolution DNS publique (sinon en-tête `Host:`).
-- `lab.ps1 gateway` garde un processus de port-forward : n'utilisez pas de pipe sur sa sortie dans un script.
+- `lab.ps1 gateway` garde un processus de port-forward : n'utilisez pas de pipe sur sa sortie dans un script. Sous Linux/POSIX, `Start-PortForward` lance `kubectl` via un wrapper `/bin/sh` (`exec`, redirection vers les journaux d'instance, `SIGHUP` ignoré) pour survivre à la sortie de `pwsh` sans erreur `EPIPE`, et refuse/arrête le processus en fail-closed si la propriété du listener ne peut pas être vérifiée (`ss` requis et contrôlé par `doctor` ; branche Windows inchangée). Sous Ubuntu, utiliser `curl` au lieu de `curl.exe`.
 - PostgreSQL accessible depuis le cluster uniquement ; ni sauvegarde ni rotation des identifiants dans J1.
-- Compatibilité Linux non vérifiée (exécution qualifiée sous Windows 11 + Docker Desktop).
+- Compatibilité Linux partiellement vérifiée : le correctif POSIX de `Start-PortForward` a été qualifié avec un vrai `kubectl` sur une instance Minikube jetable dédiée (fixture réduite, hors stack complète Calico/Argo CD), tandis que la stack complète sous Linux et la ré-exécution sous Windows natif après LINUX-01 restent non vérifiées (la fixture unitaire de régression utilise `python3`, ignorée si `python3` est absent).

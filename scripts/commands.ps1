@@ -1,5 +1,5 @@
 ﻿#Requires -Version 7.0
-# Private Cloud Lab — Lifecycle Commands (PowerShell 7+, Windows & Linux)
+# Private Cloud Lab — Lifecycle Commands (PowerShell 7+, cross-platform)
 
 function Get-ToolRemediation {
     param([Parameter(Mandatory)][string]$Tool)
@@ -113,6 +113,16 @@ function Invoke-Doctor {
                     Write-Log "kubectl client minor version (1.$clientMinor) differs from target Kubernetes $($cfg.KubernetesVersion) by $skew minor releases (Kubernetes policy recommends +/-1 minor skew)." 'WARN'
                 }
             }
+        }
+    }
+
+    # 4b. Linux/macOS: 'ss' (iproute2) is required to prove which process owns a forwarded port (fail-closed otherwise)
+    if (-not $IsWindows) {
+        if (Test-Tool -Name 'ss') {
+            Write-Log "OK  ss (listener ownership checks)" 'OK'
+        } else {
+            Write-Log "MISSING prerequisite 'ss'. Remediation: install iproute2 (e.g. sudo apt install iproute2); without it port-forwards are refused because listener ownership cannot be verified." 'ERROR'
+            $ok = $false
         }
     }
 

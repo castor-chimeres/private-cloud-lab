@@ -391,7 +391,7 @@ $registrySkip = if ($state.enabledModules -notcontains 'registry') { "Optional c
 $gatewaySkip  = if ($state.enabledModules -notcontains 'gateway')  { "Optional capability module 'gateway' is disabled on instance '$($script:InstanceName)'" } else { $null }
 $postgresSkip = if ($state.enabledModules -notcontains 'postgres') { "Optional capability module 'postgres' is disabled on instance '$($script:InstanceName)'" } else { $null }
 
-Invoke-VerifyStep -Name 'module(registry): push from Windows, pull by digest from the node, unknown digest refused' -SkipReason $registrySkip -Body {
+Invoke-VerifyStep -Name 'module(registry): push from the host, pull by digest from the node, unknown digest refused' -SkipReason $registrySkip -Body {
     $dep = Invoke-Kubectl -Arguments @('-n', 'pcl-registry', 'get', 'deploy', 'registry', '-o', 'json') -Quiet | ConvertFrom-Json
     Assert-Condition ($dep.status.readyReplicas -eq 1) 'registry Deployment is not Ready'
     Assert-Condition (Test-ImageReferencePinned -Reference $dep.spec.template.spec.containers[0].image) "registry image not pinned by digest: $($dep.spec.template.spec.containers[0].image)"
@@ -421,7 +421,7 @@ Invoke-VerifyStep -Name 'module(registry): push from Windows, pull by digest fro
     }
 }
 
-Invoke-VerifyStep -Name 'module(gateway): HTTPRoute by hostname from Windows; route from unlabelled namespace refused' -SkipReason $gatewaySkip -Body {
+Invoke-VerifyStep -Name 'module(gateway): HTTPRoute by hostname from the host; route from unlabelled namespace refused' -SkipReason $gatewaySkip -Body {
     $gw = Invoke-Kubectl -Arguments @('-n', 'pcl-gateway', 'get', 'gateway', 'shared', '-o', 'json') -Quiet | ConvertFrom-Json
     $programmed = $gw.status.conditions | Where-Object { $_.type -eq 'Programmed' -and $_.status -eq 'True' }
     Assert-Condition ([bool]$programmed) 'Gateway pcl-gateway/shared is not Programmed'
