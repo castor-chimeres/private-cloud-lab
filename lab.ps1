@@ -64,6 +64,7 @@ Optional Module / Example Access (when enabled):
   app                           Open local port-forward to Podtato-head UI (requires 'podtato-head' example)
   registry                      Open loopback port-forward to the local OCI registry (requires 'registry' module)
   gateway                       Open loopback port-forward to the shared Gateway (requires 'gateway' module)
+  grafana                       Open local Grafana port-forward (observability module)
 "@ | Write-Host
 }
 
@@ -91,6 +92,7 @@ try {
         'app'     { Show-Access -Target 'app' }
         'registry' { Show-Access -Target 'registry' }
         'gateway' { Show-Access -Target 'gateway' }
+        'grafana' { Show-Access -Target 'grafana' }
         'module'  { Invoke-ModuleCommand -ArgsList $Rest }
         'example' { Invoke-ExampleCommand -ArgsList $Rest }
         'destroy' { Invoke-Destroy -ConfirmInstance $ConfirmInstance }

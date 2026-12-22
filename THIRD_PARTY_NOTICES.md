@@ -40,3 +40,11 @@ This notice documents the licenses, upstream origins, and project-owned patches/
 ## 4. Archived Non-Platform Sources (`archive/n8n-poc/`)
 
 `archive/n8n-poc/` preserves historical sources for an external PoC pending extraction to a dedicated repository. It is **excluded** from Private Cloud Lab distribution, internal GitOps bundles, and deployment graphs. Note that `n8nio/n8n` is governed by the non-OSI **Sustainable Use License (SUL)**, whereas `pgvector/pgvector` and PostgreSQL 17 use the permissive **PostgreSQL License**.
+
+## OBS-01 optional container images
+Unmodified upstream images, pulled at deployment by digest (dependencies.lock.json, module:observability).
+Grafana, Loki, Mimir and Tempo are AGPL-3.0 projects. Source and license files:
+https://github.com/grafana/grafana, https://github.com/grafana/loki,
+https://github.com/grafana/mimir, https://github.com/grafana/tempo.
+OpenTelemetry Collector Contrib is Apache-2.0 (https://github.com/open-telemetry/opentelemetry-collector-contrib).
+No upstream charts or binaries are redistributed.

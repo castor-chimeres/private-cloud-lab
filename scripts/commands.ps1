@@ -142,6 +142,7 @@ function Invoke-Doctor {
     $portsToCheck = [ordered]@{ 'argocd' = [int]$cfg.Ports.ArgoCd }
     if ($state.enabledModules -contains 'litmus')       { $portsToCheck['litmus'] = [int]$cfg.Ports.Litmus }
     if ($state.enabledExamples -contains 'podtato-head') { $portsToCheck['app']    = [int]$cfg.Ports.ExampleApp }
+    if ($state.enabledModules -contains 'observability') { $portsToCheck['grafana'] = [int]$cfg.Ports.Grafana }
     if ($state.enabledModules -contains 'gateway')      { $portsToCheck['gateway']  = [int]$cfg.Ports.Gateway }
 
     foreach ($kv in $portsToCheck.GetEnumerator()) {
@@ -285,6 +286,11 @@ function Invoke-Install {
     if ($state.enabledModules -contains 'litmus') {
         Ensure-LitmusModuleSecrets
     }
+    if ($state.enabledModules -contains 'observability') {
+        Ensure-ManagedKubernetesSecret -Scope 'observability' -Namespace 'pcl-observability' -SecretName 'grafana-admin' -KeyGenerators @{
+            password = { New-RandomSecret -Length 32 }
+        }
+    }
     if ($state.enabledModules -contains 'postgres') {
         Ensure-PostgresModuleSecrets
     }
@@ -389,6 +395,11 @@ function Invoke-Publish {
     if ($state.enabledModules -contains 'litmus') {
         Ensure-LitmusModuleSecrets
     }
+    if ($state.enabledModules -contains 'observability') {
+        Ensure-ManagedKubernetesSecret -Scope 'observability' -Namespace 'pcl-observability' -SecretName 'grafana-admin' -KeyGenerators @{
+            password = { New-RandomSecret -Length 32 }
+        }
+    }
     if ($state.enabledModules -contains 'postgres') {
         Ensure-PostgresModuleSecrets
     }
@@ -423,7 +434,7 @@ function Invoke-Sync {
 }
 
 function Show-Access {
-    param([Parameter(Mandatory)][ValidateSet('argocd','portal','app','registry','gateway')][string]$Target)
+    param([Parameter(Mandatory)][ValidateSet('argocd','portal','app','registry','gateway','grafana')][string]$Target)
     Assert-LabContext
     $cfg = Get-LabConfig
     $state = Get-ActivationState
@@ -464,6 +475,12 @@ function Show-Access {
             Write-Host "OCI registry push endpoint (host loopback only): $endpoint"
             Write-Host "  docker tag <image> $endpoint/<repo>:<tag>; docker push $endpoint/<repo>:<tag>   (prints 'digest: sha256:...')"
             Write-Host "In Pods reference images by digest: 'localhost:5000/<repo>@sha256:<digest>' (node-local pull)."
+        }
+        'grafana' {
+            if ($state.enabledModules -notcontains 'observability') { Stop-Lab 'Enable observability first.' }
+            $port = [int]$cfg.Ports.Grafana
+            Start-PortForward -Name 'grafana' -Namespace 'pcl-observability' -Service 'grafana' -LocalPort $port -RemotePort 3000
+            Write-Host "Grafana: http://127.0.0.1:$port/ (admin, protected observability secret store)"
         }
         'gateway' {
             if ($state.enabledModules -notcontains 'gateway') {

@@ -343,6 +343,33 @@
         "image": "postgres:17.12-alpine3.25@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325",
         "license": "PostgreSQL"
       }
+    ],
+    "module:observability": [
+      {
+        "component": "mimir",
+        "image": "grafana/mimir:2.17.1@sha256:f97a1a6885a0c8ee80bc8f14343183dd67e9786cfbc18198d9a4138354fda55e",
+        "license": "AGPL-3.0"
+      },
+      {
+        "component": "tempo",
+        "image": "grafana/tempo:2.9.0@sha256:65a5789759435f1ef696f1953258b9bbdb18eb571d5ce711ff812d2e128288a4",
+        "license": "AGPL-3.0"
+      },
+      {
+        "component": "loki",
+        "image": "grafana/loki:3.6.3@sha256:cd6e176883a90c21755f0315688668991634143423f75bdedfef41441b0fdc3c",
+        "license": "AGPL-3.0"
+      },
+      {
+        "component": "otel",
+        "image": "otel/opentelemetry-collector-contrib:0.142.0@sha256:38c349c3b7a2fd7ea46700cde8fa13d35b699ef2ce245bdf34dae2a413512f76",
+        "license": "Apache-2.0"
+      },
+      {
+        "component": "grafana",
+        "image": "grafana/grafana:12.3.1@sha256:2175aaa91c96733d86d31cf270d5310b278654b03f5718c59de12a865380a31f",
+        "license": "AGPL-3.0"
+      }
     ]
   }
 }

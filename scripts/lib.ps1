@@ -60,6 +60,7 @@ function Get-RawLabConfig {
             Litmus     = 9091
             ExampleApp = 8080
             Registry   = 5050
+            Grafana    = 3000
             Gateway    = 8088
         }
     }
